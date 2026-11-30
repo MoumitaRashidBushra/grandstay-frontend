@@ -88,7 +88,10 @@ test.describe("login flow", { tag: "@auth" }, () => {
       });
       await expect(receptionistNavigation).toBeVisible();
       await expect(
-        receptionistNavigation.getByRole("link", { name: "Front Desk" }),
+        receptionistNavigation.getByRole("link", {
+          name: "Front Desk",
+          exact: true,
+        }),
       ).toBeVisible();
 
       // Customer booking navigation should not be offered.
