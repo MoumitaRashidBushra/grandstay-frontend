@@ -272,7 +272,7 @@ function StaffPage() {
             <p className="mt-1 text-sm text-slate-500">
               {hotelSettingsQuery.isPending
                 ? "Loading hotel settings..."
-                : hotelSettingsQuery.isError
+                : checkinTime === null
                   ? "Policy time unavailable."
                   : `Standard check-in time: ${checkinTime}`}
             </p>
@@ -291,7 +291,7 @@ function StaffPage() {
             <p className="mt-1 text-sm text-slate-500">
               {hotelSettingsQuery.isPending
                 ? "Loading hotel settings..."
-                : hotelSettingsQuery.isError
+                : checkoutTime === null
                   ? "Policy time unavailable."
                   : `Standard check-out time: ${checkoutTime}`}
             </p>
@@ -309,8 +309,18 @@ function StaffPage() {
 
 export default StaffPage;
 
-function formatHotelTime(time: string): string {
-  const [hour, minute] = time.split(":").map(Number);
+function formatHotelTime(time: unknown): string | null {
+  if (typeof time !== "string") {
+    return null;
+  }
+
+  const match = /^([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/.exec(time);
+  if (!match) {
+    return null;
+  }
+
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
   const period = hour >= 12 ? "PM" : "AM";
   const displayHour = hour % 12 || 12;
 

@@ -68,4 +68,19 @@ describe("StaffPage", () => {
       2,
     );
   });
+
+  it("does not crash when the settings response has no policy times", async () => {
+    getHotelSettings.mockResolvedValue({
+      message: "Hotel settings endpoint skeleton",
+      access: "public",
+    });
+    renderPage();
+
+    expect(await screen.findAllByText("Policy time unavailable.")).toHaveLength(
+      2,
+    );
+    expect(
+      screen.getByRole("heading", { name: "Welcome Back, Amina!" }),
+    ).toBeInTheDocument();
+  });
 });
