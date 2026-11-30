@@ -408,7 +408,7 @@ function StaffManagementPage() {
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[44rem] text-left text-sm">
+          <table className="w-full min-w-176 text-left text-sm">
             <thead className="bg-slate-50 text-xs text-slate-500">
               <tr>
                 <th className="px-5 py-4 font-semibold">
