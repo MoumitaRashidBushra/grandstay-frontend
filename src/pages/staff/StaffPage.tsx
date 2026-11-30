@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
   BedDouble,
@@ -11,8 +12,10 @@ import {
 } from "lucide-react";
 import { NavLink } from "react-router-dom";
 
+import PageHeader from "../../components/PageHeader";
 import MetricCard from "../../components/MetricCard";
 import { useAuth } from "../../hooks/useAuth";
+import { getHotelSettings } from "../../services/hotelSettingsService";
 
 // Dashboard summary cards.
 const summaryCards = [
@@ -44,6 +47,16 @@ const summaryCards = [
 
 function StaffPage() {
   const { user } = useAuth();
+  const hotelSettingsQuery = useQuery({
+    queryKey: ["hotel-settings"],
+    queryFn: getHotelSettings,
+  });
+  const checkinTime = hotelSettingsQuery.data
+    ? formatHotelTime(hotelSettingsQuery.data.checkinTime)
+    : null;
+  const checkoutTime = hotelSettingsQuery.data
+    ? formatHotelTime(hotelSettingsQuery.data.checkoutTime)
+    : null;
 
   // Quick links for common front desk activities.
   const quickActions = [
@@ -79,30 +92,20 @@ function StaffPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-8">
-      {/* Welcome section */}
-      <section className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
-        <div>
-          <p className="mb-2 text-sm font-medium text-emerald-700">
-            FRONT DESK OVERVIEW
-          </p>
-
-          <h1 className="font-serif text-3xl font-bold text-emerald-950">
-            Welcome Back, {user?.fullName?.split(" ")[0] ?? "Staff"}!
-          </h1>
-
-          <p className="mt-2 text-sm text-slate-500">
-            Manage daily hotel operations and assist your guests.
-          </p>
-        </div>
-
-        <NavLink
-          to="/staff/find-booking"
-          className="inline-flex w-fit items-center gap-2 rounded-xl bg-emerald-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-900"
-        >
-          Find Booking
-          <ArrowRight size={16} />
-        </NavLink>
-      </section>
+      <PageHeader
+        eyebrow="Front Desk Overview"
+        title={`Welcome Back, ${user?.fullName?.split(" ")[0] ?? "Staff"}!`}
+        description="Manage daily hotel operations and assist your guests."
+        action={
+          <NavLink
+            to="/staff/find-booking"
+            className="inline-flex w-fit items-center gap-2 rounded-xl bg-emerald-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-900"
+          >
+            Find Booking
+            <ArrowRight size={16} />
+          </NavLink>
+        }
+      />
 
       {/* Summary cards */}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -267,7 +270,11 @@ function StaffPage() {
               Check-in Policy
             </p>
             <p className="mt-1 text-sm text-slate-500">
-              Standard check-in time: 2:00 PM
+              {hotelSettingsQuery.isPending
+                ? "Loading hotel settings..."
+                : hotelSettingsQuery.isError
+                  ? "Policy time unavailable."
+                  : `Standard check-in time: ${checkinTime}`}
             </p>
           </div>
         </div>
@@ -282,7 +289,11 @@ function StaffPage() {
               Check-out Policy
             </p>
             <p className="mt-1 text-sm text-slate-500">
-              Standard check-out time: 12:00 PM
+              {hotelSettingsQuery.isPending
+                ? "Loading hotel settings..."
+                : hotelSettingsQuery.isError
+                  ? "Policy time unavailable."
+                  : `Standard check-out time: ${checkoutTime}`}
             </p>
           </div>
         </div>
@@ -297,3 +308,11 @@ function StaffPage() {
 }
 
 export default StaffPage;
+
+function formatHotelTime(time: string): string {
+  const [hour, minute] = time.split(":").map(Number);
+  const period = hour >= 12 ? "PM" : "AM";
+  const displayHour = hour % 12 || 12;
+
+  return `${displayHour}:${String(minute).padStart(2, "0")} ${period}`;
+}

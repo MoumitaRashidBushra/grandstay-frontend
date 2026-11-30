@@ -1,14 +1,18 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import StaffManagementPage from "./StaffManagementPage";
 
-const { listStaff, createStaff, updateStaff } = vi.hoisted(() => ({
-  listStaff: vi.fn(),
-  createStaff: vi.fn(),
-  updateStaff: vi.fn(),
-}));
+const { listStaff, listCustomers, createStaff, updateStaff } = vi.hoisted(
+  () => ({
+    listStaff: vi.fn(),
+    listCustomers: vi.fn(),
+    createStaff: vi.fn(),
+    updateStaff: vi.fn(),
+  }),
+);
 
 vi.mock("../../hooks/useAuth", () => ({
   useAuth: () => ({
@@ -18,6 +22,7 @@ vi.mock("../../hooks/useAuth", () => ({
 
 vi.mock("../../services/staffService", () => ({
   listStaff,
+  listCustomers,
   createStaff,
   updateStaff,
 }));
@@ -48,15 +53,40 @@ const roster = {
   summary: { total: 2, admins: 1, receptionists: 1, active: 2 },
 };
 
-function renderPage() {
+const customers = {
+  customers: [
+    {
+      id: "3",
+      fullName: "Rahim Uddin",
+      email: "rahim@example.com",
+      mobile: "01733000003",
+      role: "CUSTOMER" as const,
+      isActive: true,
+      mustResetPw: false,
+      createdAt: "2026-11-25T00:00:00.000Z",
+    },
+  ],
+  summary: { total: 1, active: 1 },
+};
+
+function CurrentSearch() {
+  const location = useLocation();
+
+  return <output data-testid="location-search">{location.search}</output>;
+}
+
+function renderPage(initialEntry = "/admin/staff") {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
 
   return render(
-    <QueryClientProvider client={client}>
-      <StaffManagementPage />
-    </QueryClientProvider>,
+    <MemoryRouter initialEntries={[initialEntry]}>
+      <QueryClientProvider client={client}>
+        <StaffManagementPage />
+        <CurrentSearch />
+      </QueryClientProvider>
+    </MemoryRouter>,
   );
 }
 
@@ -64,6 +94,7 @@ describe("StaffManagementPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     listStaff.mockResolvedValue(roster);
+    listCustomers.mockResolvedValue(customers);
     createStaff.mockResolvedValue(roster.staff[1]);
     updateStaff.mockResolvedValue({ ...roster.staff[1], isActive: false });
   });
@@ -120,5 +151,35 @@ describe("StaffManagementPage", () => {
     await waitFor(() => {
       expect(listStaff).toHaveBeenCalledWith({ search: "rubina", role: "" });
     });
+  });
+
+  it("restores the customer directory from the URL on page load", async () => {
+    renderPage("/admin/staff?view=customers");
+
+    expect(await screen.findByText("Rahim Uddin")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Customers" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(
+      screen.getByRole("heading", { name: "Customer Directory" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Search Customers")).toBeInTheDocument();
+    expect(listCustomers).toHaveBeenCalledWith({ search: "" });
+  });
+
+  it("updates the URL when switching between customer and staff directories", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(screen.getByRole("button", { name: "Customers" }));
+    expect(await screen.findByText("Rahim Uddin")).toBeInTheDocument();
+    expect(screen.getByTestId("location-search")).toHaveTextContent(
+      "?view=customers",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Staff" }));
+    expect(await screen.findByText("Rubina Akter")).toBeInTheDocument();
+    expect(screen.getByTestId("location-search")).toBeEmptyDOMElement();
   });
 });

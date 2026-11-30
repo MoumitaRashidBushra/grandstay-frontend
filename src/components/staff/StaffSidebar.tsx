@@ -80,6 +80,7 @@ function StaffSidebar({ isOpen, onClose }: StaffSidebarProps) {
 
   return (
     <aside
+      id="staff-navigation"
       aria-label={isAdmin ? "Admin navigation" : "Receptionist navigation"}
       className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-72 flex-col overflow-hidden bg-emerald-950 px-5 py-6 text-white shadow-xl transition-transform duration-300 lg:translate-x-0 ${
         isOpen ? "translate-x-0" : "-translate-x-full"
@@ -125,7 +126,7 @@ function StaffSidebar({ isOpen, onClose }: StaffSidebarProps) {
                     isActive
                       ? "bg-emerald-700 text-white shadow"
                       : "text-emerald-100 hover:bg-emerald-900 hover:text-white"
-                  }`
+                  } focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-200`
                 }
               >
                 <Icon size={20} />
@@ -143,7 +144,7 @@ function StaffSidebar({ isOpen, onClose }: StaffSidebarProps) {
                 isActive
                   ? "bg-emerald-700 text-white shadow"
                   : "text-emerald-100 hover:bg-emerald-900 hover:text-white"
-              }`
+              } focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-200`
             }
           >
             <KeyRound size={20} />

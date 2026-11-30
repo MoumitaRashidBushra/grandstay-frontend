@@ -8,6 +8,7 @@ import {
   Search,
 } from "lucide-react";
 import { NavLink } from "react-router-dom";
+import PageHeader from "../../components/PageHeader";
 import MetricCard from "../../components/MetricCard";
 
 // Dashboard summary cards.
@@ -41,31 +42,21 @@ const summaryCards = [
 function CustomerDashboardPage() {
   return (
     <div className="space-y-8">
-      {/* Welcome Section */}
-      <section className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
-        <div>
-          <p className="mb-2 text-sm font-medium text-emerald-800">
-            CUSTOMER OVERVIEW
-          </p>
-
-          <h2 className="font-serif text-3xl font-bold text-emerald-950">
-            Welcome Back!
-          </h2>
-
-          <p className="mt-2 text-sm text-slate-500">
-            Manage your reservations and plan your next stay with us.
-          </p>
-        </div>
-
-        <NavLink
-          to="/customer/rooms"
-          className="inline-flex w-fit items-center gap-2 rounded-xl bg-emerald-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-900"
-        >
-          <Search size={17} />
-          Explore Rooms
-          <ArrowRight size={16} />
-        </NavLink>
-      </section>
+      <PageHeader
+        eyebrow="Customer Overview"
+        title="Welcome Back!"
+        description="Manage your reservations and plan your next stay with us."
+        action={
+          <NavLink
+            to="/customer/rooms"
+            className="inline-flex w-fit items-center gap-2 rounded-xl bg-emerald-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-900"
+          >
+            <Search size={17} />
+            Explore Rooms
+            <ArrowRight size={16} />
+          </NavLink>
+        }
+      />
 
       {/* Summary Cards */}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

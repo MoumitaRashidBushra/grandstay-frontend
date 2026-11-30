@@ -6,8 +6,6 @@ import {
 } from "@tanstack/react-query";
 import axios from "axios";
 import {
-  Building2,
-  Filter,
   Plus,
   Search,
   ShieldCheck,
@@ -18,7 +16,9 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import StaffAccountDialog from "../../components/admin/StaffAccountDialog";
+import PageHeader from "../../components/PageHeader";
 import { useAuth } from "../../hooks/useAuth";
 import type {
   CreateStaffInput,
@@ -36,19 +36,42 @@ import {
 
 const staffRoles = ["ADMIN", "RECEPTIONIST"] as const;
 
+type AccountDirectory = "staff" | "customers";
+
 type DialogState =
   { mode: "create" } | { mode: "edit"; account: StaffAccount } | null;
 
 function StaffManagementPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const [directory, setDirectory] = useState<"staff" | "customers">("staff");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const directory: AccountDirectory =
+    searchParams.get("view") === "customers" ? "customers" : "staff";
   const [search, setSearch] = useState("");
   const [role, setRole] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [dialog, setDialog] = useState<DialogState>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
+
+  const changeDirectory = (nextDirectory: AccountDirectory) => {
+    if (nextDirectory === directory) {
+      return;
+    }
+
+    setSearch("");
+    setRole("");
+
+    const nextSearchParams = new URLSearchParams(searchParams);
+
+    if (nextDirectory === "customers") {
+      nextSearchParams.set("view", "customers");
+    } else {
+      nextSearchParams.delete("view");
+    }
+
+    setSearchParams(nextSearchParams, { replace: true });
+  };
 
   useEffect(() => {
     const timer = window.setTimeout(
@@ -137,15 +160,21 @@ function StaffManagementPage() {
             label: "Total Customers",
             value: customerSummary ? String(customerSummary.total) : "—",
             icon: Users,
-            iconColor: "text-emerald-700",
-            iconBackground: "bg-emerald-50",
+            color: "bg-emerald-500",
           },
           {
             label: "Active Accounts",
             value: customerSummary ? String(customerSummary.active) : "—",
             icon: UserCheck,
-            iconColor: "text-amber-700",
-            iconBackground: "bg-amber-50",
+            color: "bg-blue-500",
+          },
+          {
+            label: "Inactive Accounts",
+            value: customerSummary
+              ? String(customerSummary.total - customerSummary.active)
+              : "—",
+            icon: UserRound,
+            color: "bg-slate-400",
           },
         ]
       : [
@@ -153,29 +182,25 @@ function StaffManagementPage() {
             label: "Total Staff",
             value: summary ? String(summary.total) : "—",
             icon: Users,
-            iconColor: "text-emerald-700",
-            iconBackground: "bg-emerald-50",
+            color: "bg-emerald-500",
           },
           {
             label: "Administrators",
             value: summary ? String(summary.admins) : "—",
             icon: ShieldCheck,
-            iconColor: "text-violet-700",
-            iconBackground: "bg-violet-50",
+            color: "bg-violet-500",
           },
           {
             label: "Receptionists",
             value: summary ? String(summary.receptionists) : "—",
             icon: UserRound,
-            iconColor: "text-blue-700",
-            iconBackground: "bg-blue-50",
+            color: "bg-blue-500",
           },
           {
             label: "Active Accounts",
             value: summary ? String(summary.active) : "—",
             icon: UserCheck,
-            iconColor: "text-amber-700",
-            iconBackground: "bg-amber-50",
+            color: "bg-amber-500",
           },
         ];
 
@@ -195,51 +220,54 @@ function StaffManagementPage() {
   };
 
   const activeQuery = directory === "staff" ? staffQuery : customerQuery;
-  const staff =
+  const accounts =
     directory === "staff"
       ? (staffQuery.data?.staff ?? [])
       : (customerQuery.data?.customers ?? []);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-7">
-      <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <p className="text-sm font-medium text-emerald-700">
-            Hotel Management
-          </p>
-          <h1 className="mt-1 font-serif text-3xl font-bold text-emerald-950">
-            Accounts
-          </h1>
-          <p className="mt-2 text-sm text-slate-500">
-            Create receptionist accounts, and activate or deactivate staff and
-            customers.
-          </p>
-          <div className="mt-4 flex gap-2">
-            <button
-              type="button"
-              onClick={() => setDirectory("staff")}
-              className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
-                directory === "staff"
-                  ? "bg-emerald-700 text-white"
-                  : "border border-slate-200 text-slate-600"
-              }`}
-            >
-              Staff
-            </button>
-            <button
-              type="button"
-              onClick={() => setDirectory("customers")}
-              className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
-                directory === "customers"
-                  ? "bg-emerald-700 text-white"
-                  : "border border-slate-200 text-slate-600"
-              }`}
-            >
-              Customers
-            </button>
-          </div>
-        </div>
+    <div className="mx-auto max-w-7xl space-y-6">
+      <PageHeader
+        eyebrow="Hotel Management"
+        title="Accounts"
+        description={
+          directory === "staff"
+            ? "Create receptionist accounts and manage staff access."
+            : "Review registered customers and manage their account access."
+        }
+      />
 
+      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <div
+          role="group"
+          aria-label="Account type"
+          className="inline-flex w-fit rounded-xl border border-slate-200 bg-slate-50 p-1"
+        >
+          <button
+            type="button"
+            aria-pressed={directory === "staff"}
+            onClick={() => changeDirectory("staff")}
+            className={`min-w-24 rounded-lg px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 ${
+              directory === "staff"
+                ? "bg-emerald-800 text-white shadow-sm"
+                : "text-slate-600 hover:bg-white hover:text-emerald-900"
+            }`}
+          >
+            Staff
+          </button>
+          <button
+            type="button"
+            aria-pressed={directory === "customers"}
+            onClick={() => changeDirectory("customers")}
+            className={`min-w-24 rounded-lg px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 ${
+              directory === "customers"
+                ? "bg-emerald-800 text-white shadow-sm"
+                : "text-slate-600 hover:bg-white hover:text-emerald-900"
+            }`}
+          >
+            Customers
+          </button>
+        </div>
         {directory === "staff" ? (
           <button
             type="button"
@@ -247,123 +275,36 @@ function StaffManagementPage() {
               setFormError(null);
               setDialog({ mode: "create" });
             }}
-            className="flex items-center gap-2 self-start rounded-xl bg-emerald-700 px-4 py-3 text-sm font-medium text-white shadow-sm hover:bg-emerald-800 sm:self-auto"
+            className="flex items-center justify-center gap-2 self-start rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 sm:self-auto"
           >
             <Plus size={18} />
             Add Receptionist
           </button>
         ) : null}
-      </section>
+      </div>
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {overviewCards.map((item) => {
-          const Icon = item.icon;
-
-          return (
-            <div
+      <section>
+        <h2 className="mb-3 text-lg font-semibold text-emerald-950">
+          Account Overview
+        </h2>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {overviewCards.map((item) => (
+            <article
               key={item.label}
-              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
             >
-              <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className={`size-2.5 rounded-full ${item.color}`} />
                 <p className="text-sm text-slate-500">{item.label}</p>
-                <div className={`rounded-xl p-2.5 ${item.iconBackground}`}>
-                  <Icon size={20} className={item.iconColor} />
-                </div>
               </div>
-              <p className="mt-4 text-2xl font-bold text-emerald-950">
-                {item.value}
-              </p>
-            </div>
-          );
-        })}
-      </section>
-
-      <section className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-          <h2 className="text-lg font-semibold text-emerald-950">Your Team</h2>
-          <p className="mt-1 text-xs text-slate-500">
-            View and manage staff members across your hotel.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-3 py-2">
-          <Building2 size={17} className="text-emerald-700" />
-          <span className="text-xs font-medium text-slate-600">
-            GrandStay Hotel
-          </span>
-        </div>
-      </section>
-
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-        <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <div className="flex items-center gap-3">
-            <div className="rounded-xl bg-emerald-50 p-3 text-emerald-800">
-              <Filter size={20} />
-            </div>
-            <div>
-              <h2 className="font-semibold text-emerald-950">
-                {directory === "staff" ? "Filter Staff" : "Filter Customers"}
-              </h2>
-              <p className="text-xs text-slate-500">
-                Find accounts by name or email.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={clearFilters}
-            className="flex items-center gap-2 self-start rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 sm:self-auto"
-          >
-            <X size={16} />
-            Clear Filters
-          </button>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="staff-search"
-              className="mb-2 block text-sm font-medium text-slate-700"
-            >
-              {directory === "staff" ? "Search Staff" : "Search customers"}
-            </label>
-            <div className="relative">
-              <Search
-                size={18}
-                className="absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"
-              />
-              <input
-                id="staff-search"
-                type="text"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search by name or email..."
-                className="w-full rounded-xl border border-slate-200 py-3 pr-4 pl-10 text-sm outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
-              />
-            </div>
-          </div>
-          {directory === "staff" ? (
-            <div>
-              <label
-                htmlFor="staff-role"
-                className="mb-2 block text-sm font-medium text-slate-700"
-              >
-                Staff Role
-              </label>
-              <select
-                id="staff-role"
-                value={role}
-                onChange={(event) => setRole(event.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
-              >
-                <option value="">All Roles</option>
-                {staffRoles.map((item) => (
-                  <option key={item} value={item}>
-                    {item === "ADMIN" ? "Admin" : "Receptionist"}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ) : null}
+              <div className="mt-2 flex items-center justify-between">
+                <p className="text-2xl font-bold text-emerald-950">
+                  {item.value}
+                </p>
+                <item.icon size={20} className="text-slate-400" />
+              </div>
+            </article>
+          ))}
         </div>
       </section>
 
@@ -386,26 +327,95 @@ function StaffManagementPage() {
       ) : null}
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex flex-col justify-between gap-3 border-b border-slate-200 px-5 py-5 sm:flex-row sm:items-center sm:px-6">
+        <div className="flex flex-col justify-between gap-3 px-5 py-4 sm:flex-row sm:items-center sm:px-6">
           <div>
-            <h2 className="font-semibold text-emerald-950">Staff Directory</h2>
+            <h2 className="font-semibold text-emerald-950">
+              {directory === "staff" ? "Staff Directory" : "Customer Directory"}
+            </h2>
             <p className="mt-1 text-xs text-slate-500">
-              Manage staff profiles and access information.
+              {directory === "staff"
+                ? "Manage staff profiles and access information."
+                : "Manage customer profiles and account access."}
             </p>
           </div>
           <span className="flex items-center gap-2 self-start rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700">
             <Users size={14} />
-            {staff.length} shown
+            {accounts.length} shown
           </span>
+        </div>
+
+        <div
+          className={`grid gap-3 border-y border-slate-100 bg-slate-50/60 p-4 sm:items-end sm:px-6 ${
+            directory === "staff"
+              ? "sm:grid-cols-[minmax(0,1.5fr)_minmax(12rem,1fr)_auto]"
+              : "sm:grid-cols-[minmax(0,1fr)_auto]"
+          }`}
+        >
+          <div>
+            <label
+              htmlFor="staff-search"
+              className="mb-1.5 block text-xs font-medium text-slate-600"
+            >
+              {directory === "staff" ? "Search Staff" : "Search Customers"}
+            </label>
+            <div className="relative">
+              <Search
+                size={17}
+                aria-hidden="true"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                id="staff-search"
+                type="text"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search by name or email..."
+                className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+              />
+            </div>
+          </div>
+          {directory === "staff" ? (
+            <div>
+              <label
+                htmlFor="staff-role"
+                className="mb-1.5 block text-xs font-medium text-slate-600"
+              >
+                Staff Role
+              </label>
+              <select
+                id="staff-role"
+                value={role}
+                onChange={(event) => setRole(event.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+              >
+                <option value="">All Roles</option>
+                {staffRoles.map((item) => (
+                  <option key={item} value={item}>
+                    {item === "ADMIN" ? "Admin" : "Receptionist"}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
+          <button
+            type="button"
+            onClick={clearFilters}
+            className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+          >
+            <X size={16} aria-hidden="true" />
+            Clear Filters
+          </button>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[44rem] text-left text-sm">
             <thead className="bg-slate-50 text-xs text-slate-500">
               <tr>
-                <th className="px-5 py-4 font-semibold">Staff Member</th>
+                <th className="px-5 py-4 font-semibold">
+                  {directory === "staff" ? "Staff Member" : "Customer"}
+                </th>
                 <th className="px-5 py-4 font-semibold">Email Address</th>
-                <th className="px-5 py-4 font-semibold">Role</th>
+                <th className="px-5 py-4 font-semibold">Account Role</th>
                 <th className="px-5 py-4 font-semibold">Account Status</th>
                 <th className="px-5 py-4 text-center font-semibold">Actions</th>
               </tr>
@@ -417,25 +427,29 @@ function StaffManagementPage() {
                     colSpan={5}
                     className="px-5 py-16 text-center text-sm text-slate-500"
                   >
-                    Loading staff accounts...
+                    Loading {directory === "staff" ? "staff" : "customers"}...
                   </td>
                 </tr>
-              ) : staff.length === 0 ? (
+              ) : accounts.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-5 py-16 text-center">
                     <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-slate-50">
                       <UserCog size={27} className="text-slate-300" />
                     </div>
                     <p className="mt-4 font-medium text-slate-700">
-                      No staff members found
+                      {directory === "staff"
+                        ? "No staff members found"
+                        : "No customers found"}
                     </p>
                     <p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-slate-400">
-                      Try another search, or add a staff member.
+                      {directory === "staff"
+                        ? "Try another search, or add a staff member."
+                        : "Try another search or clear the filters."}
                     </p>
                   </td>
                 </tr>
               ) : (
-                staff.map((member) => {
+                accounts.map((member) => {
                   const isSelf = member.id === user?.id;
 
                   return (
