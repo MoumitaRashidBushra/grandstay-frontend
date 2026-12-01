@@ -1,3 +1,5 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import axios from "axios";
 import {
   Building2,
   CalendarClock,
@@ -11,269 +13,369 @@ import {
   ShieldCheck,
   Wallet,
 } from "lucide-react";
+import { useState, type ChangeEvent, type FormEvent } from "react";
+import MetricCard from "../../components/MetricCard";
 import PageHeader from "../../components/PageHeader";
+import {
+  getHotelSettings,
+  updateHotelSettings,
+} from "../../services/hotelSettingsService";
+import type {
+  HotelSettings,
+  UpdateHotelSettingsInput,
+} from "../../services/hotelSettingsService";
 
-// Hotel configuration based on the GrandStay SRS.
-const hotelSettings = {
-  hotelName: "GrandStay Hotel",
-  address: "—",
-  email: "—",
-  phone: "—",
-  totalRooms: 50,
-  checkIn: "14:00",
-  checkOut: "12:00",
-  timezone: "Asia/Dhaka",
-  currency: "BDT (৳)",
+const hotelSettingsQueryKey = ["hotel-settings"] as const;
+const editableFields: (keyof UpdateHotelSettingsInput)[] = [
+  "name",
+  "address",
+  "phone",
+  "email",
+  "checkinTime",
+  "checkoutTime",
+];
+
+const emptyFormValues: UpdateHotelSettingsInput = {
+  name: "",
+  address: "",
+  phone: "",
+  email: "",
+  checkinTime: "",
+  checkoutTime: "",
+  timezone: "",
 };
 
 function HotelSettingsPage() {
+  const queryClient = useQueryClient();
+  const settingsQuery = useQuery({
+    queryKey: hotelSettingsQueryKey,
+    queryFn: getHotelSettings,
+  });
+  const [editedValues, setEditedValues] = useState<
+    Partial<UpdateHotelSettingsInput>
+  >({});
+  const [saveSuccess, setSaveSuccess] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const settings = settingsQuery.data;
+  const formValues = settings
+    ? { ...toFormValues(settings), ...editedValues }
+    : emptyFormValues;
+
+  const saveMutation = useMutation({
+    mutationFn: updateHotelSettings,
+    onSuccess: async (updatedSettings) => {
+      queryClient.setQueryData(hotelSettingsQueryKey, updatedSettings);
+      setEditedValues({});
+      setSaveSuccess(true);
+      setSaveError(null);
+      await queryClient.invalidateQueries({
+        queryKey: hotelSettingsQueryKey,
+      });
+    },
+    onError: (error: unknown) => {
+      setSaveSuccess(false);
+      setSaveError(getErrorMessage(error));
+    },
+  });
+
+  const isDirty =
+    settings !== undefined &&
+    editableFields.some((field) => formValues[field] !== settings[field]);
+
+  const handleChange = (
+    field: keyof UpdateHotelSettingsInput,
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
+    setEditedValues((current) => ({ ...current, [field]: event.target.value }));
+    setSaveSuccess(false);
+    setSaveError(null);
+  };
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSaveSuccess(false);
+    setSaveError(null);
+    saveMutation.mutate(formValues);
+  };
+
   return (
     <div className="mx-auto max-w-7xl space-y-7">
       <PageHeader
         eyebrow="Hotel Management"
         title="Hotel Settings"
-        description="View and manage your hotel's basic configuration and preferences."
+        description="Manage your hotel's details and standard booking times."
         action={
           <button
-            type="button"
-            disabled
-            title="Settings updates will be available after API integration"
-            className="flex cursor-not-allowed items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-500 opacity-75 shadow-sm sm:self-auto"
+            type="submit"
+            form="hotel-settings-form"
+            disabled={!settings || !isDirty || saveMutation.isPending}
+            className="flex items-center gap-2 self-start rounded-xl bg-emerald-800 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed disabled:opacity-50 sm:self-auto"
           >
-            <Save size={17} className="text-emerald-700" />
-            Save Changes
+            <Save size={17} />
+            {saveMutation.isPending ? "Saving..." : "Save Changes"}
           </button>
         }
       />
 
-      {/* Settings overview */}
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <p className="text-sm text-slate-500">Hotel Inventory</p>
-            <div className="rounded-xl bg-emerald-50 p-2.5">
-              <Building2 size={20} className="text-emerald-700" />
-            </div>
-          </div>
-          <p className="mt-4 text-2xl font-bold text-emerald-950">
-            {hotelSettings.totalRooms}
+      {saveError ? (
+        <p
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          {saveError}
+        </p>
+      ) : null}
+
+      {saveSuccess ? (
+        <p
+          role="status"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+        >
+          Hotel settings saved successfully.
+        </p>
+      ) : null}
+
+      {settingsQuery.isPending ? (
+        <section
+          role="status"
+          className="rounded-2xl border border-slate-200 bg-white px-5 py-12 text-center text-sm text-slate-500 shadow-sm"
+        >
+          Loading hotel settings...
+        </section>
+      ) : settingsQuery.isError || !settings ? (
+        <section className="rounded-2xl border border-red-200 bg-white px-5 py-12 text-center shadow-sm">
+          <p role="alert" className="text-sm text-red-700">
+            Could not load hotel settings.
           </p>
-          <p className="mt-1 text-xs text-slate-400">Total hotel rooms</p>
-        </div>
+          <button
+            type="button"
+            onClick={() => void settingsQuery.refetch()}
+            className="mt-4 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+          >
+            Try again
+          </button>
+        </section>
+      ) : (
+        <>
+          <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <MetricCard
+              title="Check-in Time"
+              value={settings.checkinTime}
+              description="Standard arrival time"
+              icon={CalendarClock}
+            />
+            <MetricCard
+              title="Check-out Time"
+              value={settings.checkoutTime}
+              description="Standard departure time"
+              icon={Clock}
+            />
+            <MetricCard
+              title="Timezone"
+              value={settings.timezone}
+              description="Hotel local time"
+              icon={Globe}
+            />
+            <MetricCard
+              title="Currency"
+              value="BDT (৳)"
+              description="Hotel booking currency"
+              icon={Wallet}
+            />
+          </section>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <p className="text-sm text-slate-500">Check-in Time</p>
-            <div className="rounded-xl bg-blue-50 p-2.5">
-              <CalendarClock size={20} className="text-blue-700" />
-            </div>
-          </div>
-          <p className="mt-4 text-2xl font-bold text-emerald-950">
-            {hotelSettings.checkIn}
-          </p>
-          <p className="mt-1 text-xs text-slate-400">Standard arrival time</p>
-        </div>
+          <form
+            id="hotel-settings-form"
+            className="space-y-7"
+            onSubmit={handleSubmit}
+          >
+            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+              <SectionHeading
+                icon={Hotel}
+                title="Hotel Information"
+                description="Update the hotel's name and contact details."
+              />
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <p className="text-sm text-slate-500">Check-out Time</p>
-            <div className="rounded-xl bg-amber-50 p-2.5">
-              <Clock size={20} className="text-amber-700" />
-            </div>
-          </div>
-          <p className="mt-4 text-2xl font-bold text-emerald-950">
-            {hotelSettings.checkOut}
-          </p>
-          <p className="mt-1 text-xs text-slate-400">Standard departure time</p>
-        </div>
+              <div className="grid gap-5 p-5 sm:grid-cols-2 sm:p-6">
+                <SettingsField
+                  id="hotel-name"
+                  label="Hotel Name"
+                  value={formValues.name}
+                  icon={Building2}
+                  maxLength={120}
+                  onChange={(event) => handleChange("name", event)}
+                />
+                <SettingsField
+                  id="hotel-email"
+                  label="Contact Email"
+                  type="email"
+                  value={formValues.email}
+                  icon={Mail}
+                  maxLength={254}
+                  onChange={(event) => handleChange("email", event)}
+                />
+                <SettingsField
+                  id="hotel-phone"
+                  label="Contact Number"
+                  type="tel"
+                  value={formValues.phone}
+                  icon={Phone}
+                  maxLength={20}
+                  onChange={(event) => handleChange("phone", event)}
+                />
+                <SettingsField
+                  id="hotel-address"
+                  label="Hotel Address"
+                  value={formValues.address}
+                  icon={MapPin}
+                  maxLength={255}
+                  onChange={(event) => handleChange("address", event)}
+                />
+              </div>
+            </section>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <p className="text-sm text-slate-500">Currency</p>
-            <div className="rounded-xl bg-violet-50 p-2.5">
-              <Wallet size={20} className="text-violet-700" />
-            </div>
-          </div>
-          <p className="mt-4 text-2xl font-bold text-emerald-950">BDT (৳)</p>
-          <p className="mt-1 text-xs text-slate-400">Default hotel currency</p>
-        </div>
-      </section>
+            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+              <SectionHeading
+                icon={CalendarClock}
+                title="Booking Configuration"
+                description="These standard times appear on new booking confirmations."
+                iconClassName="bg-blue-50 text-blue-800"
+              />
 
-      {/* Hotel information */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex items-center gap-3 border-b border-slate-200 px-5 py-5 sm:px-6">
-          <div className="rounded-xl bg-emerald-50 p-3 text-emerald-800">
-            <Hotel size={21} />
-          </div>
+              <div className="grid gap-5 p-5 sm:grid-cols-2 sm:p-6">
+                <SettingsField
+                  id="hotel-checkin-time"
+                  label="Check-in Time"
+                  type="time"
+                  value={formValues.checkinTime}
+                  icon={Clock}
+                  onChange={(event) => handleChange("checkinTime", event)}
+                />
+                <SettingsField
+                  id="hotel-checkout-time"
+                  label="Check-out Time"
+                  type="time"
+                  value={formValues.checkoutTime}
+                  icon={Clock}
+                  onChange={(event) => handleChange("checkoutTime", event)}
+                />
+              </div>
+            </section>
 
-          <div>
-            <h2 className="font-semibold text-emerald-950">
-              Hotel Information
-            </h2>
-            <p className="mt-1 text-xs text-slate-500">
-              Basic information about your hotel.
-            </p>
-          </div>
-        </div>
+            <section className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-5">
+              <div className="rounded-xl bg-violet-50 p-2.5 text-violet-800">
+                <ShieldCheck size={20} />
+              </div>
+              <div>
+                <h2 className="text-sm font-semibold text-emerald-950">
+                  Regional Settings
+                </h2>
+                <p className="mt-1 text-xs leading-5 text-slate-500">
+                  Timezone: {formValues.timezone}. Times use the hotel's local
+                  timezone.
+                </p>
+              </div>
+            </section>
+          </form>
+        </>
+      )}
+    </div>
+  );
+}
 
-        <div className="grid gap-5 p-5 sm:grid-cols-2 sm:p-6">
-          <div>
-            <label className="mb-2 block text-sm font-medium text-slate-700">
-              Hotel Name
-            </label>
-            <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-              <Building2 size={17} className="text-slate-400" />
-              <span className="text-sm font-medium text-slate-700">
-                {hotelSettings.hotelName}
-              </span>
-            </div>
-          </div>
+function toFormValues(settings: HotelSettings): UpdateHotelSettingsInput {
+  return {
+    name: settings.name,
+    address: settings.address,
+    phone: settings.phone,
+    email: settings.email,
+    checkinTime: settings.checkinTime,
+    checkoutTime: settings.checkoutTime,
+    timezone: settings.timezone,
+  };
+}
 
-          <div>
-            <label className="mb-2 block text-sm font-medium text-slate-700">
-              Contact Email
-            </label>
-            <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-              <Mail size={17} className="text-slate-400" />
-              <span className="text-sm text-slate-500">
-                {hotelSettings.email}
-              </span>
-            </div>
-          </div>
+function getErrorMessage(error: unknown): string {
+  if (axios.isAxiosError(error)) {
+    const message = error.response?.data?.message;
 
-          <div>
-            <label className="mb-2 block text-sm font-medium text-slate-700">
-              Contact Number
-            </label>
-            <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-              <Phone size={17} className="text-slate-400" />
-              <span className="text-sm text-slate-500">
-                {hotelSettings.phone}
-              </span>
-            </div>
-          </div>
+    if (Array.isArray(message)) {
+      return message.join(" ");
+    }
 
-          <div>
-            <label className="mb-2 block text-sm font-medium text-slate-700">
-              Hotel Address
-            </label>
-            <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-              <MapPin size={17} className="text-slate-400" />
-              <span className="text-sm text-slate-500">
-                {hotelSettings.address}
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
+    if (typeof message === "string") {
+      return message;
+    }
+  }
 
-      {/* Booking configuration */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex items-center gap-3 border-b border-slate-200 px-5 py-5 sm:px-6">
-          <div className="rounded-xl bg-blue-50 p-3 text-blue-800">
-            <CalendarClock size={21} />
-          </div>
+  return "Could not save hotel settings. Please try again.";
+}
 
-          <div>
-            <h2 className="font-semibold text-emerald-950">
-              Booking Configuration
-            </h2>
-            <p className="mt-1 text-xs text-slate-500">
-              Standard reservation timing for hotel guests.
-            </p>
-          </div>
-        </div>
+function SectionHeading({
+  icon: Icon,
+  title,
+  description,
+  iconClassName = "bg-emerald-50 text-emerald-800",
+}: {
+  icon: typeof Hotel;
+  title: string;
+  description: string;
+  iconClassName?: string;
+}) {
+  return (
+    <div className="flex items-center gap-3 border-b border-slate-200 px-5 py-5 sm:px-6">
+      <div className={`rounded-xl p-3 ${iconClassName}`}>
+        <Icon size={21} />
+      </div>
+      <div>
+        <h2 className="font-semibold text-emerald-950">{title}</h2>
+        <p className="mt-1 text-xs text-slate-500">{description}</p>
+      </div>
+    </div>
+  );
+}
 
-        <div className="grid gap-5 p-5 sm:grid-cols-2 sm:p-6">
-          <div className="rounded-xl border border-slate-200 p-4">
-            <div className="flex items-center gap-2 text-slate-500">
-              <Clock size={17} />
-              <span className="text-sm font-medium">Check-in</span>
-            </div>
-            <p className="mt-3 text-2xl font-bold text-emerald-950">
-              {hotelSettings.checkIn}
-            </p>
-            <p className="mt-1 text-xs text-slate-400">
-              Guests can check in from 2:00 PM.
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 p-4">
-            <div className="flex items-center gap-2 text-slate-500">
-              <Clock size={17} />
-              <span className="text-sm font-medium">Check-out</span>
-            </div>
-            <p className="mt-3 text-2xl font-bold text-emerald-950">
-              {hotelSettings.checkOut}
-            </p>
-            <p className="mt-1 text-xs text-slate-400">
-              Guests should check out by 12:00 PM.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* System preferences */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex items-center gap-3 border-b border-slate-200 px-5 py-5 sm:px-6">
-          <div className="rounded-xl bg-violet-50 p-3 text-violet-800">
-            <ShieldCheck size={21} />
-          </div>
-
-          <div>
-            <h2 className="font-semibold text-emerald-950">
-              System Preferences
-            </h2>
-            <p className="mt-1 text-xs text-slate-500">
-              Regional and operational preferences.
-            </p>
-          </div>
-        </div>
-
-        <div className="grid gap-5 p-5 sm:grid-cols-2 sm:p-6">
-          <div>
-            <div className="mb-2 flex items-center gap-2">
-              <Globe size={16} className="text-slate-400" />
-              <label className="text-sm font-medium text-slate-700">
-                Timezone
-              </label>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
-              {hotelSettings.timezone}
-            </div>
-          </div>
-
-          <div>
-            <div className="mb-2 flex items-center gap-2">
-              <Wallet size={16} className="text-slate-400" />
-              <label className="text-sm font-medium text-slate-700">
-                Currency
-              </label>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
-              {hotelSettings.currency}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Settings information */}
-      <section className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-5">
-        <div className="rounded-xl bg-emerald-50 p-2.5 text-emerald-700">
-          <ShieldCheck size={20} />
-        </div>
-
-        <div>
-          <h3 className="text-sm font-semibold text-emerald-950">
-            Configuration Information
-          </h3>
-          <p className="mt-1 text-xs leading-5 text-slate-500">
-            These settings display the current configuration defined in the
-            GrandStay SRS. Saving and updating hotel settings will be enabled
-            after backend API integration.
-          </p>
-        </div>
-      </section>
+function SettingsField({
+  id,
+  label,
+  value,
+  icon: Icon,
+  onChange,
+  type = "text",
+  maxLength,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  icon: typeof Building2;
+  onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  type?: "text" | "email" | "tel" | "time";
+  maxLength?: number;
+}) {
+  return (
+    <div>
+      <label
+        htmlFor={id}
+        className="mb-2 block text-sm font-medium text-slate-700"
+      >
+        {label}
+      </label>
+      <div className="relative">
+        <Icon
+          aria-hidden="true"
+          size={17}
+          className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+        />
+        <input
+          id={id}
+          type={type}
+          value={value}
+          onChange={onChange}
+          maxLength={maxLength}
+          required
+          className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-3 text-sm outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+        />
+      </div>
     </div>
   );
 }

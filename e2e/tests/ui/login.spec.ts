@@ -83,8 +83,15 @@ test.describe("login flow", { tag: "@auth" }, () => {
         page.getByRole("heading", { name: "GrandStay Staff" }),
       ).toBeVisible();
 
+      const receptionistNavigation = page.getByRole("complementary", {
+        name: "Receptionist navigation",
+      });
+      await expect(receptionistNavigation).toBeVisible();
       await expect(
-        page.getByText("Staff Operations", { exact: true }),
+        receptionistNavigation.getByRole("link", {
+          name: "Front Desk",
+          exact: true,
+        }),
       ).toBeVisible();
 
       // Customer booking navigation should not be offered.

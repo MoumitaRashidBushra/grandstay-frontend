@@ -1,6 +1,5 @@
 import {
   BedDouble,
-  Bell,
   CalendarCheck,
   History,
   House,
@@ -56,7 +55,9 @@ function CustomerLayout() {
     <div className="min-h-screen bg-slate-50 text-slate-800">
       {/* Mobile sidebar overlay */}
       {sidebarOpen && (
-        <div
+        <button
+          type="button"
+          aria-label="Close navigation"
           className="fixed inset-0 z-40 bg-slate-950/50 lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
@@ -64,22 +65,26 @@ function CustomerLayout() {
 
       {/* Customer Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex h-screen w-72 flex-col overflow-hidden bg-emerald-950 px-5 py-6 text-white transition-transform duration-300 lg:translate-x-0 ${
+        id="customer-navigation"
+        aria-label="Customer navigation"
+        className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-72 flex-col overflow-hidden bg-emerald-950 px-5 py-6 text-white transition-transform duration-300 lg:translate-x-0 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         {/* Fixed GrandStay branding */}
         <div className="mb-6 flex shrink-0 items-center border-b border-emerald-800 pb-6">
           <div>
-            <h1 className="text-2xl font-bold tracking-wide">GrandStay</h1>
-            <p className="mt-1 text-sm text-white">Customer Portal</p>
+            <h1 className="font-serif text-2xl font-bold tracking-wide">
+              GrandStay
+            </h1>
+            <p className="mt-1 text-sm text-emerald-200">Customer Portal</p>
           </div>
 
           {/* Mobile close button */}
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            className="ml-auto rounded-lg p-2 text-white transition hover:bg-emerald-900 lg:hidden"
+            className="ml-auto rounded-lg p-2 text-white transition hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-200 lg:hidden"
             aria-label="Close sidebar"
           >
             <X size={20} />
@@ -107,7 +112,7 @@ function CustomerLayout() {
                       isActive
                         ? "bg-emerald-700 text-white shadow"
                         : "text-emerald-100 hover:bg-emerald-900"
-                    }`
+                    } focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-200`
                   }
                 >
                   <Icon size={20} />
@@ -123,7 +128,7 @@ function CustomerLayout() {
           <NavLink
             to="/"
             onClick={() => setSidebarOpen(false)}
-            className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-emerald-100 transition hover:bg-emerald-900 hover:text-white"
+            className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-emerald-100 transition hover:bg-emerald-900 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-200"
           >
             <House size={20} />
             <span>Back to Home</span>
@@ -132,16 +137,18 @@ function CustomerLayout() {
       </aside>
 
       {/* Main Content */}
-      <div className="min-h-screen lg:ml-72">
+      <div className="min-h-screen min-w-0 lg:ml-72">
         {/* Topbar */}
-        <header className="sticky top-0 z-30 flex min-h-20 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-3 py-4 backdrop-blur sm:px-8">
+        <header className="sticky top-0 z-30 flex min-h-20 items-center justify-between gap-3 border-b border-slate-200 bg-white px-3 py-4 shadow-sm sm:px-8">
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             {/* Mobile sidebar toggle */}
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="rounded-lg p-2 text-slate-600 transition hover:bg-slate-100 lg:hidden"
+              className="rounded-lg p-2 text-slate-600 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 lg:hidden"
               aria-label="Open sidebar"
+              aria-expanded={sidebarOpen}
+              aria-controls="customer-navigation"
             >
               <Menu size={22} />
             </button>
@@ -156,14 +163,6 @@ function CustomerLayout() {
 
           {/* Customer information and actions */}
           <div className="flex shrink-0 items-center gap-1 sm:gap-4">
-            <button
-              type="button"
-              className="hidden rounded-xl border border-slate-200 p-2.5 text-slate-600 transition hover:bg-slate-50 sm:block"
-              aria-label="Notifications"
-            >
-              <Bell size={19} />
-            </button>
-
             <div className="hidden min-w-0 items-center gap-3 border-l border-slate-200 pl-4 md:flex">
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 font-semibold text-emerald-900">
                 <UserRound size={20} />
@@ -185,7 +184,7 @@ function CustomerLayout() {
               onClick={handleLogout}
               disabled={isLoggingOut}
               aria-label={isLoggingOut ? "Logging out" : "Logout"}
-              className="flex items-center gap-2 rounded-lg bg-red-50 p-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60 sm:px-4"
+              className="flex items-center gap-2 rounded-lg bg-red-50 p-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:cursor-not-allowed disabled:opacity-60 sm:px-4"
             >
               <LogOut size={18} />
               <span className="hidden sm:inline">

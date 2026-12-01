@@ -40,9 +40,10 @@ function StaffLayout() {
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="rounded-lg p-2 text-slate-600 transition hover:bg-slate-100 lg:hidden"
+              className="rounded-lg p-2 text-slate-600 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 lg:hidden"
               aria-label="Open navigation"
               aria-expanded={sidebarOpen}
+              aria-controls="staff-navigation"
             >
               <Menu size={22} />
             </button>
@@ -79,7 +80,7 @@ function StaffLayout() {
               onClick={() => void handleLogout()}
               disabled={isLoggingOut}
               aria-label={isLoggingOut ? "Logging out" : "Logout"}
-              className="flex items-center gap-2 rounded-lg bg-red-50 p-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60 sm:px-4"
+              className="flex items-center gap-2 rounded-lg bg-red-50 p-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 disabled:cursor-not-allowed disabled:opacity-60 sm:px-4"
             >
               <LogOut size={18} />
               <span className="hidden sm:inline">
