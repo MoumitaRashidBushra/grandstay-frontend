@@ -124,6 +124,7 @@ function AuthApiSetup() {
                   throw new Error("Authentication session has changed.");
                 }
 
+                accessTokenRef.current = response.accessToken;
                 updateAccessToken(response.accessToken);
 
                 return response.accessToken;
@@ -144,7 +145,7 @@ function AuthApiSetup() {
           const newAccessToken = await refreshPromise.promise;
 
           // Check again before retrying the original request.
-          if (accessTokenRef.current !== currentSessionToken) {
+          if (accessTokenRef.current !== newAccessToken) {
             return Promise.reject(
               new Error("Authentication session has changed."),
             );
