@@ -148,4 +148,58 @@ describe("AuthApiSetup", () => {
 
     expect(screen.getByText("/login")).toBeInTheDocument();
   });
+
+  it("retries an unauthorized request with the synchronously refreshed token", async () => {
+    const refreshedToken = "refreshed-access-token";
+    let apiRequestCount = 0;
+    let refreshCredentialsEnabled = false;
+    const apiAdapter: AxiosAdapter = async (config) => {
+      apiRequestCount += 1;
+
+      if (config.headers.Authorization !== `Bearer ${refreshedToken}`) {
+        throw new AxiosError(
+          "Unauthorized",
+          "ERR_BAD_REQUEST",
+          config,
+          undefined,
+          {
+            config,
+            data: { message: "Unauthorized", statusCode: 401 },
+            headers: new AxiosHeaders(),
+            status: 401,
+            statusText: "Unauthorized",
+          },
+        );
+      }
+
+      return {
+        config,
+        data: { ok: true },
+        headers: new AxiosHeaders(),
+        status: 200,
+        statusText: "OK",
+      };
+    };
+    const refreshAdapter: AxiosAdapter = async (config) => {
+      refreshCredentialsEnabled = config.withCredentials === true;
+
+      return {
+        config,
+        data: { accessToken: refreshedToken },
+        headers: new AxiosHeaders(),
+        status: 200,
+        statusText: "OK",
+      };
+    };
+    api.defaults.adapter = apiAdapter;
+    axios.defaults.adapter = refreshAdapter;
+    renderWithAuth("/customer", "expired-access-token");
+
+    await expect(api.get("/customer/profile")).resolves.toMatchObject({
+      data: { ok: true },
+    });
+
+    expect(apiRequestCount).toBe(2);
+    expect(refreshCredentialsEnabled).toBe(true);
+  });
 });
