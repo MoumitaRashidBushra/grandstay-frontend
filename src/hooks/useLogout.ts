@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { AUTH_LOGOUT_STORAGE_KEY } from "../context/AuthContext";
 import { logoutUser } from "../services/authService";
 import { useAuth } from "./useAuth";
 
@@ -26,6 +27,13 @@ export function useLogout() {
       // The backend logout may fail, but local logout must still happen.
       console.error("Logout API failed:", error);
     } finally {
+      // Tell other tabs to drop their in-memory access token.
+      try {
+        localStorage.setItem(AUTH_LOGOUT_STORAGE_KEY, `${Date.now()}`);
+      } catch {
+        // This tab still logs out when storage is unavailable.
+      }
+
       // Clear the frontend authentication state.
       logout();
 

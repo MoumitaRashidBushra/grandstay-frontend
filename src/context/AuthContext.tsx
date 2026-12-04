@@ -6,6 +6,9 @@ import type { AuthUser } from "../types/auth";
 import type { AuthContextType } from "./AuthContextValue";
 import { AuthContext } from "./AuthContextValue";
 
+// Other tabs hear this and drop a session that was logged out elsewhere.
+export const AUTH_LOGOUT_STORAGE_KEY = "grandstay.auth.logout";
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
@@ -92,6 +95,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAccessToken(null);
     setIsInitializing(false);
   }, []);
+
+  // A logout in another tab clears this tab's in-memory admin or staff token.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== AUTH_LOGOUT_STORAGE_KEY || event.newValue === null) {
+        return;
+      }
+
+      logout();
+    };
+
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [logout]);
 
   // Mark the initial authentication check as complete.
   const finishInitialization = useCallback(() => {
