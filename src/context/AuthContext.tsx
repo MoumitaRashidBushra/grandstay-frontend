@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import axios from "axios";
 import type { LoginResponse } from "../services/authService";
 import { getCurrentUser, refreshAccessToken } from "../services/authService";
 import type { AuthUser } from "../types/auth";
 import type { AuthContextType } from "./AuthContextValue";
 import { AuthContext } from "./AuthContextValue";
+import { notifyOtherTabs, reloadStaleTab, watchOtherTabs } from "./sessionSync";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -76,6 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(response.user);
     setAccessToken(response.accessToken);
     setIsInitializing(false);
+    notifyOtherTabs();
   }, []);
 
   // Update only the access token after a successful refresh request.
@@ -92,6 +95,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAccessToken(null);
     setIsInitializing(false);
   }, []);
+
+  // A login or logout in another tab reloads this tab so a stale admin screen cannot stay open.
+  useEffect(() => watchOtherTabs(), []);
+
+  // Drop this tab as soon as the server rejects its access token.
+  useEffect(() => {
+    if (!accessToken) {
+      return;
+    }
+
+    let stopped = false;
+
+    const checkSession = async () => {
+      if (stopped || document.visibilityState === "hidden") {
+        return;
+      }
+
+      try {
+        await getCurrentUser(accessToken);
+      } catch (error) {
+        if (
+          !stopped &&
+          axios.isAxiosError(error) &&
+          error.response?.status === 401
+        ) {
+          reloadStaleTab();
+        }
+      }
+    };
+
+    const timer = window.setInterval(() => {
+      void checkSession();
+    }, 1000);
+    document.addEventListener("visibilitychange", checkSession);
+
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", checkSession);
+    };
+  }, [accessToken]);
 
   // Mark the initial authentication check as complete.
   const finishInitialization = useCallback(() => {

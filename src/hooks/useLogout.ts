@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { notifyOtherTabs } from "../context/sessionSync";
 import { logoutUser } from "../services/authService";
 import { useAuth } from "./useAuth";
 
@@ -26,6 +27,9 @@ export function useLogout() {
       // The backend logout may fail, but local logout must still happen.
       console.error("Logout API failed:", error);
     } finally {
+      // Reload every other tab. This one continues to the login page below.
+      notifyOtherTabs();
+
       // Clear the frontend authentication state.
       logout();
 
