@@ -1,0 +1,22 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "grandstay-frontend-git-master-moumitarashidbushras-projects.vercel.app"
+        }
+      ],
+      "destination": "https://grandstay-backend-git-master-moumitarashidbushras-projects.vercel.app/api/:path*"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "https://grandstay-backend.vercel.app/api/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}
