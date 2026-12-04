@@ -1,13 +1,12 @@
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import axios from "axios";
 import type { LoginResponse } from "../services/authService";
 import { getCurrentUser, refreshAccessToken } from "../services/authService";
 import type { AuthUser } from "../types/auth";
 import type { AuthContextType } from "./AuthContextValue";
 import { AuthContext } from "./AuthContextValue";
-
-// Other tabs hear this and drop a session that was logged out elsewhere.
-export const AUTH_LOGOUT_STORAGE_KEY = "grandstay.auth.logout";
+import { notifyOtherTabs, reloadStaleTab, watchOtherTabs } from "./sessionSync";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -79,6 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(response.user);
     setAccessToken(response.accessToken);
     setIsInitializing(false);
+    notifyOtherTabs();
   }, []);
 
   // Update only the access token after a successful refresh request.
@@ -96,19 +96,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsInitializing(false);
   }, []);
 
-  // A logout in another tab clears this tab's in-memory admin or staff token.
+  // A login or logout in another tab reloads this tab so a stale admin screen cannot stay open.
+  useEffect(() => watchOtherTabs(), []);
+
+  // Drop this tab as soon as the server rejects its access token.
   useEffect(() => {
-    const onStorage = (event: StorageEvent) => {
-      if (event.key !== AUTH_LOGOUT_STORAGE_KEY || event.newValue === null) {
+    if (!accessToken) {
+      return;
+    }
+
+    let stopped = false;
+
+    const checkSession = async () => {
+      if (stopped || document.visibilityState === "hidden") {
         return;
       }
 
-      logout();
+      try {
+        await getCurrentUser(accessToken);
+      } catch (error) {
+        if (
+          !stopped &&
+          axios.isAxiosError(error) &&
+          error.response?.status === 401
+        ) {
+          reloadStaleTab();
+        }
+      }
     };
 
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, [logout]);
+    const timer = window.setInterval(() => {
+      void checkSession();
+    }, 1000);
+    document.addEventListener("visibilitychange", checkSession);
+
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", checkSession);
+    };
+  }, [accessToken]);
 
   // Mark the initial authentication check as complete.
   const finishInitialization = useCallback(() => {
