@@ -1,21 +1,17 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { getHotelSettings } from "../../services/hotelSettingsService";
 import StaffPage from "./StaffPage";
 
-const { getHotelSettings } = vi.hoisted(() => ({
-  getHotelSettings: vi.fn(),
-}));
-
-vi.mock("../../hooks/useAuth", () => ({
+jest.mock("../../hooks/useAuth", () => ({
   useAuth: () => ({
     user: { fullName: "Amina Rahman", role: "RECEPTIONIST" },
   }),
 }));
 
-vi.mock("../../services/hotelSettingsService", () => ({
-  getHotelSettings,
+jest.mock("../../services/hotelSettingsService", () => ({
+  getHotelSettings: jest.fn(),
 }));
 
 const hotelSettings = {
@@ -45,8 +41,8 @@ function renderPage() {
 
 describe("StaffPage", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    getHotelSettings.mockResolvedValue(hotelSettings);
+    jest.clearAllMocks();
+    jest.mocked(getHotelSettings).mockResolvedValue(hotelSettings);
   });
 
   it("shows check-in and check-out policies from hotel settings", async () => {
@@ -61,7 +57,9 @@ describe("StaffPage", () => {
   });
 
   it("shows an explicit message if hotel settings cannot be loaded", async () => {
-    getHotelSettings.mockRejectedValue(new Error("network failure"));
+    jest
+      .mocked(getHotelSettings)
+      .mockRejectedValue(new Error("network failure"));
     renderPage();
 
     expect(await screen.findAllByText("Policy time unavailable.")).toHaveLength(
@@ -70,10 +68,10 @@ describe("StaffPage", () => {
   });
 
   it("does not crash when the settings response has no policy times", async () => {
-    getHotelSettings.mockResolvedValue({
+    jest.mocked(getHotelSettings).mockResolvedValue({
       message: "Hotel settings endpoint skeleton",
       access: "public",
-    });
+    } as never);
     renderPage();
 
     expect(await screen.findAllByText("Policy time unavailable.")).toHaveLength(

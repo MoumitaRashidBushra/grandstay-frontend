@@ -1,28 +1,23 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
 import CustomerLayout from "./CustomerLayout";
 
-const { handleLogout } = vi.hoisted(() => ({
-  handleLogout: vi.fn(),
-}));
-
-vi.mock("../hooks/useAuth", () => ({
+jest.mock("../hooks/useAuth", () => ({
   useAuth: () => ({
     user: { fullName: "Amina Rahman", role: "CUSTOMER" },
   }),
 }));
 
-vi.mock("../hooks/useLogout", () => ({
+jest.mock("../hooks/useLogout", () => ({
   useLogout: () => ({
-    handleLogout,
+    handleLogout: jest.fn(),
     isLoggingOut: false,
   }),
 }));
 
 describe("CustomerLayout", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    jest.clearAllMocks();
   });
 
   it("opens and closes accessible navigation without showing inactive notifications", () => {

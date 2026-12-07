@@ -67,8 +67,8 @@ npm run dev -- --host
 | `npm run preview`      | Preview the production build locally                |
 | `npm run lint`         | Run ESLint                                          |
 | `npm run lint:fix`     | Automatically fix supported ESLint issues           |
-| `npm run test`         | Run Vitest tests with coverage                      |
-| `npm run test:watch`   | Run Vitest in watch mode                            |
+| `npm run test`         | Run Jest tests with coverage                        |
+| `npm run test:watch`   | Run Jest in watch mode                              |
 | `npm run format`       | Format project files with Prettier                  |
 | `npm run format:check` | Check formatting without modifying files            |
 
@@ -127,7 +127,7 @@ grandstay-frontend/
 - **HTTP client:** Axios
 - **Date utilities:** date-fns
 - **Icons:** Lucide React
-- **Testing:** Vitest, React Testing Library, jsdom
+- **Testing:** Jest, React Testing Library, jsdom
 - **Code quality:** ESLint, Prettier
 
 ## Backend Integration
@@ -148,7 +148,7 @@ npm run build
 npm test
 ```
 
-The Vitest coverage gate currently requires:
+The Jest coverage gate currently requires:
 
 - 15% statement coverage
 - 5% branch coverage

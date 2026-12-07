@@ -2,29 +2,25 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  createStaff,
+  listCustomers,
+  listStaff,
+  updateStaff,
+} from "../../services/staffService";
 import StaffManagementPage from "./StaffManagementPage";
 
-const { listStaff, listCustomers, createStaff, updateStaff } = vi.hoisted(
-  () => ({
-    listStaff: vi.fn(),
-    listCustomers: vi.fn(),
-    createStaff: vi.fn(),
-    updateStaff: vi.fn(),
-  }),
-);
-
-vi.mock("../../hooks/useAuth", () => ({
+jest.mock("../../hooks/useAuth", () => ({
   useAuth: () => ({
     user: { id: "1", role: "ADMIN", fullName: "System Admin" },
   }),
 }));
 
-vi.mock("../../services/staffService", () => ({
-  listStaff,
-  listCustomers,
-  createStaff,
-  updateStaff,
+jest.mock("../../services/staffService", () => ({
+  listStaff: jest.fn(),
+  listCustomers: jest.fn(),
+  createStaff: jest.fn(),
+  updateStaff: jest.fn(),
 }));
 
 const roster = {
@@ -92,11 +88,14 @@ function renderPage(initialEntry = "/admin/staff") {
 
 describe("StaffManagementPage", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    listStaff.mockResolvedValue(roster);
-    listCustomers.mockResolvedValue(customers);
-    createStaff.mockResolvedValue(roster.staff[1]);
-    updateStaff.mockResolvedValue({ ...roster.staff[1], isActive: false });
+    jest.clearAllMocks();
+    jest.mocked(listStaff).mockResolvedValue(roster);
+    jest.mocked(listCustomers).mockResolvedValue(customers);
+    jest.mocked(createStaff).mockResolvedValue(roster.staff[1]);
+    jest.mocked(updateStaff).mockResolvedValue({
+      ...roster.staff[1],
+      isActive: false,
+    });
   });
 
   it("lists staff and lets an admin create, reassign, and deactivate accounts", async () => {

@@ -28,11 +28,11 @@ function renderWithAuth(
     accessToken,
     isAuthenticated: Boolean(accessToken),
     isInitializing: false,
-    loginUser: vi.fn(),
-    updateAccessToken: vi.fn(),
-    logout: vi.fn(),
-    finishInitialization: vi.fn(),
-    markPasswordChanged: vi.fn(),
+    loginUser: jest.fn(),
+    updateAccessToken: jest.fn(),
+    logout: jest.fn(),
+    finishInitialization: jest.fn(),
+    markPasswordChanged: jest.fn(),
   };
 
   return render(
