@@ -1,23 +1,20 @@
 import { AxiosError, AxiosHeaders } from "axios";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { useLogin } from "../hooks/useLogin";
 import LoginPage from "./LoginPage";
 
-const { mockUseLogin } = vi.hoisted(() => ({
-  mockUseLogin: vi.fn(),
+jest.mock("../hooks/useLogin", () => ({
+  useLogin: jest.fn(),
 }));
 
-vi.mock("../hooks/useLogin", () => ({
-  useLogin: mockUseLogin,
-}));
-
-vi.mock("../hooks/useAuth", () => ({
-  useAuth: () => ({ loginUser: vi.fn() }),
+jest.mock("../hooks/useAuth", () => ({
+  useAuth: () => ({ loginUser: jest.fn() }),
 }));
 
 describe("LoginPage", () => {
   it("shows the inactive-account message for ACCOUNT_INACTIVE", () => {
-    mockUseLogin.mockReturnValue({
+    jest.mocked(useLogin).mockReturnValue({
       isError: true,
       isPending: false,
       error: new AxiosError(
@@ -37,8 +34,8 @@ describe("LoginPage", () => {
           statusText: "Forbidden",
         },
       ),
-      mutateAsync: vi.fn(),
-    });
+      mutateAsync: jest.fn(),
+    } as never);
 
     render(
       <MemoryRouter>
@@ -52,7 +49,7 @@ describe("LoginPage", () => {
   });
 
   it("does not label an unrelated 403 as an inactive account", () => {
-    mockUseLogin.mockReturnValue({
+    jest.mocked(useLogin).mockReturnValue({
       isError: true,
       isPending: false,
       error: new AxiosError(
@@ -72,8 +69,8 @@ describe("LoginPage", () => {
           statusText: "Forbidden",
         },
       ),
-      mutateAsync: vi.fn(),
-    });
+      mutateAsync: jest.fn(),
+    } as never);
 
     render(
       <MemoryRouter>

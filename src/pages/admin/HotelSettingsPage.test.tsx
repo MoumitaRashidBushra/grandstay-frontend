@@ -1,17 +1,15 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import HotelSettingsPage from "./HotelSettingsPage";
-
-const { getHotelSettings, updateHotelSettings } = vi.hoisted(() => ({
-  getHotelSettings: vi.fn(),
-  updateHotelSettings: vi.fn(),
-}));
-
-vi.mock("../../services/hotelSettingsService", () => ({
+import {
   getHotelSettings,
   updateHotelSettings,
+} from "../../services/hotelSettingsService";
+import HotelSettingsPage from "./HotelSettingsPage";
+
+jest.mock("../../services/hotelSettingsService", () => ({
+  getHotelSettings: jest.fn(),
+  updateHotelSettings: jest.fn(),
 }));
 
 const hotelSettings = {
@@ -39,9 +37,9 @@ function renderPage() {
 
 describe("HotelSettingsPage", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    getHotelSettings.mockResolvedValue(hotelSettings);
-    updateHotelSettings.mockResolvedValue(hotelSettings);
+    jest.clearAllMocks();
+    jest.mocked(getHotelSettings).mockResolvedValue(hotelSettings);
+    jest.mocked(updateHotelSettings).mockResolvedValue(hotelSettings);
   });
 
   it("loads settings and saves edited details with the required timezone", async () => {
@@ -62,7 +60,7 @@ describe("HotelSettingsPage", () => {
     await user.click(screen.getByRole("button", { name: "Save Changes" }));
 
     await waitFor(() => {
-      expect(updateHotelSettings.mock.calls[0][0]).toEqual({
+      expect(jest.mocked(updateHotelSettings).mock.calls[0][0]).toEqual({
         name: "GrandStay Dhaka",
         address: hotelSettings.address,
         phone: hotelSettings.phone,
@@ -80,7 +78,9 @@ describe("HotelSettingsPage", () => {
 
   it("shows a clear error if saving fails", async () => {
     const user = userEvent.setup();
-    updateHotelSettings.mockRejectedValue(new Error("network failure"));
+    jest
+      .mocked(updateHotelSettings)
+      .mockRejectedValue(new Error("network failure"));
     renderPage();
 
     await screen.findByLabelText("Hotel Name");
