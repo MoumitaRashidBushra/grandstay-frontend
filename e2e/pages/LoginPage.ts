@@ -14,7 +14,7 @@ export class LoginPage extends BasePage {
     super(page);
     this.heading = page.getByRole("heading", { name: "Welcome back" });
     this.emailInput = page.getByLabel("Email");
-    this.passwordInput = page.getByLabel("Password");
+    this.passwordInput = page.locator('input[name="password"]');
     this.submitButton = page.getByRole("button", { name: "Login" });
     this.errorAlert = page.getByRole("alert");
   }

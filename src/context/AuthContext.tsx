@@ -81,6 +81,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     notifyOtherTabs();
   }, []);
 
+  const updateUserProfile = useCallback(
+    (profile: Pick<AuthUser, "fullName" | "mobile">) => {
+      setUser((current) => (current ? { ...current, ...profile } : current));
+    },
+    [],
+  );
+
   // Update only the access token after a successful refresh request.
   const updateAccessToken = useCallback((token: string) => {
     setAccessToken(token);
@@ -127,7 +134,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const timer = window.setInterval(() => {
       void checkSession();
-    }, 1000);
+    }, 60_000);
     document.addEventListener("visibilitychange", checkSession);
 
     return () => {
@@ -157,6 +164,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isAuthenticated: !!accessToken && !!user,
     isInitializing,
     loginUser,
+    updateUserProfile,
     updateAccessToken,
     logout,
     finishInitialization,

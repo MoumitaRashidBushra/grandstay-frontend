@@ -19,11 +19,28 @@ export interface RefreshResponse {
   accessToken: string;
 }
 
+// Define the account lock status returned by the backend.
+export interface LockStatusResponse {
+  isLocked: boolean;
+  retryAfterSeconds: number;
+}
+
 // Send login credentials to the backend and return the response data.
 export const login = async (
   credentials: LoginRequest,
 ): Promise<LoginResponse> => {
   const response = await api.post<LoginResponse>("/auth/login", credentials);
+
+  return response.data;
+};
+
+// Fetch the current account lock status from the backend.
+export const getLockStatus = async (
+  email: string,
+): Promise<LockStatusResponse> => {
+  const response = await api.post<LockStatusResponse>("/auth/lock-status", {
+    email,
+  });
 
   return response.data;
 };

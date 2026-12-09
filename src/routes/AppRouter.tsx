@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { Toaster } from "sonner";
 
 import AuthApiSetup from "../components/AuthApiSetup";
 import Navbar from "../components/Navbar";
@@ -50,6 +51,8 @@ function AppRouter() {
   return (
     <BrowserRouter>
       <AuthApiSetup />
+
+      <Toaster position="top-right" richColors closeButton duration={3000} />
 
       <Suspense
         fallback={

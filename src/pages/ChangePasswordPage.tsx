@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import api from "../services/api";
 import { useAuth } from "../hooks/useAuth";
@@ -8,6 +9,9 @@ function ChangePasswordPage() {
   const { user, markPasswordChanged } = useAuth();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [isCurrentPasswordVisible, setIsCurrentPasswordVisible] =
+    useState(false);
+  const [isNewPasswordVisible, setIsNewPasswordVisible] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -50,29 +54,63 @@ function ChangePasswordPage() {
           htmlFor="current-password"
         >
           Current password
-          <input
-            id="current-password"
-            type="password"
-            value={currentPassword}
-            onChange={(event) => setCurrentPassword(event.target.value)}
-            className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-3 text-sm"
-            required
-          />
+          <div className="relative">
+            <input
+              id="current-password"
+              type={isCurrentPasswordVisible ? "text" : "password"}
+              value={currentPassword}
+              onChange={(event) => setCurrentPassword(event.target.value)}
+              className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-3 pr-12 text-sm"
+              required
+            />
+            <button
+              type="button"
+              onClick={() => setIsCurrentPasswordVisible((visible) => !visible)}
+              aria-label={
+                isCurrentPasswordVisible ? "Hide password" : "Show password"
+              }
+              aria-pressed={isCurrentPasswordVisible}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-emerald-800"
+            >
+              {isCurrentPasswordVisible ? (
+                <EyeOff aria-hidden="true" size={18} />
+              ) : (
+                <Eye aria-hidden="true" size={18} />
+              )}
+            </button>
+          </div>
         </label>
         <label
           className="block text-sm font-medium text-slate-700"
           htmlFor="new-password"
         >
           New password
-          <input
-            id="new-password"
-            type="password"
-            value={newPassword}
-            minLength={8}
-            onChange={(event) => setNewPassword(event.target.value)}
-            className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-3 text-sm"
-            required
-          />
+          <div className="relative">
+            <input
+              id="new-password"
+              type={isNewPasswordVisible ? "text" : "password"}
+              value={newPassword}
+              minLength={8}
+              onChange={(event) => setNewPassword(event.target.value)}
+              className="mt-2 w-full rounded-xl border border-slate-200 px-3 py-3 pr-12 text-sm"
+              required
+            />
+            <button
+              type="button"
+              onClick={() => setIsNewPasswordVisible((visible) => !visible)}
+              aria-label={
+                isNewPasswordVisible ? "Hide password" : "Show password"
+              }
+              aria-pressed={isNewPasswordVisible}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-emerald-800"
+            >
+              {isNewPasswordVisible ? (
+                <EyeOff aria-hidden="true" size={18} />
+              ) : (
+                <Eye aria-hidden="true" size={18} />
+              )}
+            </button>
+          </div>
         </label>
         {errorMessage ? (
           <p role="alert" className="text-sm text-red-700">
