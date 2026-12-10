@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import Swal from "sweetalert2";
 import StaffAccountDialog from "../../components/admin/StaffAccountDialog";
 import PageHeader from "../../components/PageHeader";
 import { useAuth } from "../../hooks/useAuth";
@@ -209,9 +210,31 @@ function StaffManagementPage() {
     setRole("");
   };
 
-  const changeStatus = (account: StaffAccount) => {
+  const changeStatus = async (account: StaffAccount) => {
+    // Require confirmation before deactivating an account.
+    if (account.isActive) {
+      const result = await Swal.fire({
+        title: `Deactivate ${account.fullName}?`,
+        text: "This account will lose access to GrandStay until it is activated again.",
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonText: "Yes, deactivate",
+        cancelButtonText: "Keep active",
+        confirmButtonColor: "#b91c1c",
+        cancelButtonColor: "#64748b",
+        reverseButtons: true,
+        focusCancel: true,
+      });
+
+      // Stop if the administrator cancels the confirmation.
+      if (!result.isConfirmed) {
+        return;
+      }
+    }
+
     setFormError(null);
     setPendingId(account.id);
+
     updateMutation.mutate({
       id: account.id,
       accountKind: directory,

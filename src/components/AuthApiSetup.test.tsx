@@ -29,6 +29,7 @@ function renderWithAuth(
     isAuthenticated: Boolean(accessToken),
     isInitializing: false,
     loginUser: jest.fn(),
+    updateUserProfile: jest.fn(),
     updateAccessToken: jest.fn(),
     logout: jest.fn(),
     finishInitialization: jest.fn(),

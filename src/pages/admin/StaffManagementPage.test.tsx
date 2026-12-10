@@ -10,6 +10,12 @@ import {
 } from "../../services/staffService";
 import StaffManagementPage from "./StaffManagementPage";
 
+jest.mock("sweetalert2", () => ({
+  __esModule: true,
+  default: {
+    fire: jest.fn().mockResolvedValue({ isConfirmed: true }),
+  },
+}));
 jest.mock("../../hooks/useAuth", () => ({
   useAuth: () => ({
     user: { id: "1", role: "ADMIN", fullName: "System Admin" },

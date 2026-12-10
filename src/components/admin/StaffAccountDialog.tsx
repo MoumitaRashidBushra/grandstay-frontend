@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { z } from "zod";
 import type {
   CreateStaffInput,
@@ -280,6 +281,9 @@ function Field({
   placeholder?: string;
   hint?: string;
 }) {
+  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
+  const isPassword = type === "password";
+
   return (
     <div>
       <label
@@ -288,14 +292,31 @@ function Field({
       >
         {label}
       </label>
-      <input
-        id={id}
-        type={type}
-        value={value}
-        placeholder={placeholder}
-        onChange={(event) => onChange(event.target.value)}
-        className="w-full rounded-xl border border-slate-200 px-3 py-3 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
-      />
+      <div className="relative">
+        <input
+          id={id}
+          type={isPassword && isPasswordVisible ? "text" : type}
+          value={value}
+          placeholder={placeholder}
+          onChange={(event) => onChange(event.target.value)}
+          className="w-full rounded-xl border border-slate-200 px-3 py-3 pr-12 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+        />
+        {isPassword ? (
+          <button
+            type="button"
+            onClick={() => setIsPasswordVisible((visible) => !visible)}
+            aria-label={isPasswordVisible ? "Hide password" : "Show password"}
+            aria-pressed={isPasswordVisible}
+            className="absolute inset-y-0 right-3 flex items-center text-slate-500 hover:text-emerald-800"
+          >
+            {isPasswordVisible ? (
+              <EyeOff aria-hidden="true" size={18} />
+            ) : (
+              <Eye aria-hidden="true" size={18} />
+            )}
+          </button>
+        ) : null}
+      </div>
       {hint ? <p className="mt-1 text-xs text-slate-500">{hint}</p> : null}
       {error ? <p className="mt-1 text-xs text-red-700">{error}</p> : null}
     </div>

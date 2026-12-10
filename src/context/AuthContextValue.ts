@@ -19,6 +19,9 @@ export interface AuthContextType {
   // Save user information and access token after successful login.
   loginUser: (response: LoginResponse) => void;
 
+  // Update editable profile details after the backend confirms the change.
+  updateUserProfile: (profile: Pick<AuthUser, "fullName" | "mobile">) => void;
+
   // Update the access token after a successful refresh request.
   updateAccessToken: (token: string) => void;
 
