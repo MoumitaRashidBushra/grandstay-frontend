@@ -32,7 +32,8 @@ function getProfileUpdateError(error: unknown): ProfileUpdateError {
 
   if (!response) {
     return {
-      message: "Could not connect to the server. Check your connection and try again.",
+      message:
+        "Could not connect to the server. Check your connection and try again.",
     };
   }
 
@@ -66,7 +67,10 @@ function getProfileUpdateError(error: unknown): ProfileUpdateError {
     };
   }
 
-  if (serverMessage && !/^(bad request|validation failed)$/i.test(serverMessage)) {
+  if (
+    serverMessage &&
+    !/^(bad request|validation failed)$/i.test(serverMessage)
+  ) {
     const normalizedMessage = serverMessage.toLowerCase();
     const field = /full[\s_-]?name|\bname\b/.test(normalizedMessage)
       ? "fullName"
@@ -85,7 +89,8 @@ function getProfileUpdateError(error: unknown): ProfileUpdateError {
   }
 
   return {
-    message: "Could not update your profile. Please check the details and try again.",
+    message:
+      "Could not update your profile. Please check the details and try again.",
   };
 }
 
