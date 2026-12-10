@@ -16,6 +16,79 @@ import api from "../services/api";
 
 const mobilePattern = /^01[3-9]\d{8}$/;
 
+type ProfileField = "fullName" | "mobile";
+
+interface ProfileUpdateError {
+  field?: ProfileField;
+  message: string;
+}
+
+function getProfileUpdateError(error: unknown): ProfileUpdateError {
+  if (!axios.isAxiosError<{ code?: unknown; message?: unknown }>(error)) {
+    return { message: "Could not update your profile. Please try again." };
+  }
+
+  const response = error.response;
+
+  if (!response) {
+    return {
+      message: "Could not connect to the server. Check your connection and try again.",
+    };
+  }
+
+  const code =
+    typeof response.data?.code === "string"
+      ? response.data.code.toUpperCase()
+      : "";
+  const responseMessage = response.data?.message;
+  const serverMessage = Array.isArray(responseMessage)
+    ? responseMessage
+        .filter((item): item is string => typeof item === "string")
+        .join(" ")
+    : typeof responseMessage === "string"
+      ? responseMessage
+      : "";
+
+  if (code === "MOBILE_TAKEN") {
+    return {
+      field: "mobile",
+      message: "This mobile number is already in use.",
+    };
+  }
+
+  if (
+    response.status === 409 &&
+    (!serverMessage || /^conflict$/i.test(serverMessage.trim()))
+  ) {
+    return {
+      field: "mobile",
+      message: "This mobile number is already in use.",
+    };
+  }
+
+  if (serverMessage && !/^(bad request|validation failed)$/i.test(serverMessage)) {
+    const normalizedMessage = serverMessage.toLowerCase();
+    const field = /full[\s_-]?name|\bname\b/.test(normalizedMessage)
+      ? "fullName"
+      : /mobile|phone|telephone/.test(normalizedMessage)
+        ? "mobile"
+        : undefined;
+
+    return {
+      field,
+      message: serverMessage.replace(/\bfullName\b/g, "Full name"),
+    };
+  }
+
+  if (response.status >= 500) {
+    return { message: "A server error occurred. Please try again later." };
+  }
+
+  return {
+    message: "Could not update your profile. Please check the details and try again.",
+  };
+}
+
 interface ProfileSettingsProps {
   area: "customer" | "staff";
   passwordPath: string;
@@ -27,18 +100,19 @@ function ProfileSettings({ area, passwordPath }: ProfileSettingsProps) {
   const [mobile, setMobile] = useState(user?.mobile ?? "");
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [mobileTaken, setMobileTaken] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<ProfileField, string>>
+  >({});
   const [formError, setFormError] = useState<string | null>(null);
 
   const normalizedName = fullName.trim();
   const normalizedMobile = mobile.trim();
+  const fullNameError = fieldErrors.fullName;
   const mobileFormatError =
     normalizedMobile && !mobilePattern.test(normalizedMobile)
       ? "Enter an 11-digit Bangladesh mobile number, such as 01711000001."
       : null;
-  const mobileError = mobileTaken
-    ? "This mobile number is already in use."
-    : mobileFormatError;
+  const mobileError = fieldErrors.mobile ?? mobileFormatError;
   const hasChanges =
     normalizedName !== (user?.fullName ?? "") ||
     normalizedMobile !== (user?.mobile ?? "");
@@ -53,7 +127,7 @@ function ProfileSettings({ area, passwordPath }: ProfileSettingsProps) {
   const cancelEditing = () => {
     setFullName(user?.fullName ?? "");
     setMobile(user?.mobile ?? "");
-    setMobileTaken(false);
+    setFieldErrors({});
     setFormError(null);
     setIsEditing(false);
   };
@@ -61,10 +135,10 @@ function ProfileSettings({ area, passwordPath }: ProfileSettingsProps) {
   const saveProfile = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFormError(null);
-    setMobileTaken(false);
+    setFieldErrors({});
 
     if (!normalizedName) {
-      setFormError("Name is required.");
+      setFieldErrors({ fullName: "Name is required." });
       return;
     }
 
@@ -88,17 +162,15 @@ function ProfileSettings({ area, passwordPath }: ProfileSettingsProps) {
       setIsEditing(false);
       toast.success("Profile updated successfully.");
     } catch (error) {
-      if (
-        axios.isAxiosError<{ code?: string }>(error) &&
-        error.response?.status === 409 &&
-        error.response.data?.code === "MOBILE_TAKEN"
-      ) {
-        setMobileTaken(true);
-        toast.error("This mobile number is already in use.");
+      const profileError = getProfileUpdateError(error);
+
+      if (profileError.field) {
+        setFieldErrors({ [profileError.field]: profileError.message });
+        setFormError(null);
       } else {
-        setFormError("Could not update your profile. Please try again.");
-        toast.error("Could not update your profile.");
+        setFormError(profileError.message);
       }
+      toast.error(profileError.message);
     } finally {
       setIsSaving(false);
     }
@@ -142,7 +214,7 @@ function ProfileSettings({ area, passwordPath }: ProfileSettingsProps) {
               type="button"
               onClick={() => {
                 setFormError(null);
-                setMobileTaken(false);
+                setFieldErrors({});
                 setIsEditing(true);
               }}
               aria-label="Edit profile"
@@ -173,10 +245,31 @@ function ProfileSettings({ area, passwordPath }: ProfileSettingsProps) {
                   required
                   onChange={(event) => {
                     setFullName(event.target.value);
+                    setFieldErrors((current) => ({
+                      ...current,
+                      fullName: undefined,
+                    }));
                     setFormError(null);
                   }}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-base outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                  aria-invalid={Boolean(fullNameError)}
+                  aria-describedby={
+                    fullNameError ? "profile-full-name-error" : undefined
+                  }
+                  className={`w-full rounded-xl border bg-white px-4 py-3 text-base outline-none transition ${
+                    fullNameError
+                      ? "border-rose-300 bg-rose-50/40 focus:border-rose-600 focus:ring-2 focus:ring-rose-100"
+                      : "border-slate-200 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                  }`}
                 />
+                {fullNameError ? (
+                  <p
+                    id="profile-full-name-error"
+                    className="mt-1.5 text-sm font-medium text-rose-700"
+                    role="alert"
+                  >
+                    {fullNameError}
+                  </p>
+                ) : null}
               </div>
 
               <div>
@@ -202,15 +295,22 @@ function ProfileSettings({ area, passwordPath }: ProfileSettingsProps) {
                   }
                   onChange={(event) => {
                     setMobile(event.target.value);
-                    setMobileTaken(false);
+                    setFieldErrors((current) => ({
+                      ...current,
+                      mobile: undefined,
+                    }));
                   }}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-base outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                  className={`w-full rounded-xl border bg-white px-4 py-3 text-base outline-none transition ${
+                    mobileError
+                      ? "border-rose-300 bg-rose-50/40 focus:border-rose-600 focus:ring-2 focus:ring-rose-100"
+                      : "border-slate-200 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                  }`}
                 />
                 {mobileError ? (
                   <p
                     id="profile-mobile-error"
-                    className="mt-1.5 text-sm text-rose-700"
-                    role={mobileTaken ? "alert" : undefined}
+                    className="mt-1.5 text-sm font-medium text-rose-700"
+                    role={fieldErrors.mobile ? "alert" : undefined}
                   >
                     {mobileError}
                   </p>

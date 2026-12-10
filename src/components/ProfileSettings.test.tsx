@@ -85,7 +85,7 @@ describe("ProfileSettings", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows a clear error when the mobile number is already taken", async () => {
+  it("shows a clear mobile error and clears it when the number changes", async () => {
     jest.mocked(api.patch).mockRejectedValue({
       isAxiosError: true,
       response: { status: 409, data: { code: "MOBILE_TAKEN" } },
@@ -103,6 +103,44 @@ describe("ProfileSettings", () => {
     ).toBeInTheDocument();
     expect(toast.error).toHaveBeenCalledWith(
       "This mobile number is already in use.",
+    );
+
+    const mobileField = screen.getByLabelText(/Mobile/);
+    expect(mobileField).toHaveAttribute("aria-invalid", "true");
+    fireEvent.change(mobileField, { target: { value: "01711000003" } });
+    expect(
+      screen.queryByText("This mobile number is already in use."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows the backend name validation message beside the full name field", async () => {
+    jest.mocked(api.patch).mockRejectedValue({
+      isAxiosError: true,
+      response: {
+        status: 400,
+        data: { message: "fullName must be at least 3 characters" },
+      },
+    });
+    renderProfile();
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit profile" }));
+    fireEvent.change(screen.getByLabelText(/Full name/), {
+      target: { value: "nn" },
+    });
+    fireEvent.change(screen.getByLabelText(/Mobile/), {
+      target: { value: "01711000002" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(
+      await screen.findByText("Full name must be at least 3 characters"),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/Full name/)).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    expect(toast.error).toHaveBeenCalledWith(
+      "Full name must be at least 3 characters",
     );
   });
 });
