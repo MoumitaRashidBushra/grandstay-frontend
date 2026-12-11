@@ -127,6 +127,16 @@ export const updateCategory = async (
   return response.data;
 };
 
+export const deleteCategory = async (
+  id: number,
+): Promise<{ message: string; id: number }> => {
+  const response = await api.delete<{ message: string; id: number }>(
+    `/categories/${id}`,
+  );
+
+  return response.data;
+};
+
 export const listRooms = async (): Promise<HotelRoom[]> => {
   const response = await api.get<HotelRoom[]>("/admin/rooms");
 
@@ -151,6 +161,16 @@ export const updateRoom = async (
   input: UpdateRoomInput,
 ): Promise<HotelRoom> => {
   const response = await api.patch<HotelRoom>(`/admin/rooms/${id}`, input);
+
+  return response.data;
+};
+
+export const deleteRoom = async (
+  id: number,
+): Promise<{ message: string; id: number }> => {
+  const response = await api.delete<{ message: string; id: number }>(
+    `/admin/rooms/${id}`,
+  );
 
   return response.data;
 };

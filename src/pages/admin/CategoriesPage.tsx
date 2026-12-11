@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Swal from "sweetalert2";
 import type { LucideIcon } from "lucide-react";
 import {
   BedDouble,
@@ -17,12 +18,14 @@ import FilterPanel from "../../components/FilterPanel";
 import PageHeader from "../../components/PageHeader";
 import type {
   CreateCategoryInput,
+  HotelRoom,
   RoomCategory,
   UpdateCategoryInput,
 } from "../../services/roomCatalogService";
 import {
   catalogErrorMessage,
   createCategory,
+  deleteCategory,
   formatTaka,
   listCategories,
   listRooms,
@@ -73,6 +76,7 @@ function CategoriesPage() {
   const [selectedCategory, setSelectedCategory] = useState("");
   const [dialog, setDialog] = useState<DialogState>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const categoriesQuery = useQuery({
     queryKey: ["room-categories"],
@@ -100,6 +104,24 @@ function CategoriesPage() {
     },
     onError: (error: unknown) => {
       setFormError(catalogErrorMessage(error, "Could not add this category."));
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => deleteCategory(id),
+    onSuccess: async (_result, id) => {
+      if (selectedCategory === String(id)) {
+        setSelectedCategory("");
+      }
+      await refreshCatalog();
+      setDeletingId(null);
+      setFormError(null);
+    },
+    onError: (error: unknown) => {
+      setDeletingId(null);
+      setFormError(
+        catalogErrorMessage(error, "Could not delete this category."),
+      );
     },
   });
 
@@ -135,6 +157,39 @@ function CategoriesPage() {
   const openEdit = (category: RoomCategory) => {
     setFormError(null);
     setDialog({ mode: "edit", category });
+  };
+
+  const removeCategory = async (category: RoomCategory) => {
+    if (categoryHasBookedRoom(rooms, category.id) !== false) {
+      return;
+    }
+
+    const assigned = assignedRoomCount(rooms, category.id);
+    const detail =
+      assigned !== null && assigned > 0
+        ? `This removes ${category.name} and its ${assigned} unbooked room${assigned === 1 ? "" : "s"}.`
+        : `This removes ${category.name}.`;
+
+    const result = await Swal.fire({
+      title: `Delete ${category.name}?`,
+      text: detail,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonText: "Confirm",
+      cancelButtonText: "No",
+      confirmButtonColor: "#dc2626",
+      cancelButtonColor: "#64748b",
+      reverseButtons: true,
+      focusCancel: true,
+    });
+
+    if (!result.isConfirmed) {
+      return;
+    }
+
+    setFormError(null);
+    setDeletingId(category.id);
+    deleteMutation.mutate(category.id);
   };
 
   const summaryItems = [
@@ -210,6 +265,15 @@ function CategoriesPage() {
             Try again
           </button>
         </div>
+      ) : null}
+
+      {formError && !dialog ? (
+        <p
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          {formError}
+        </p>
       ) : null}
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -347,13 +411,28 @@ function CategoriesPage() {
                       )}
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => openEdit(category)}
-                      className="mt-5 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-                    >
-                      Edit Category
-                    </button>
+                    <div className="mt-5 flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openEdit(category)}
+                        className="flex-1 rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                      >
+                        Edit Category
+                      </button>
+                      <DeleteCategoryButton
+                        category={category}
+                        locked={
+                          categoryHasBookedRoom(rooms, category.id) !== false
+                        }
+                        title={
+                          categoryHasBookedRoom(rooms, category.id)
+                            ? "This category has a booked room, so it cannot be deleted."
+                            : undefined
+                        }
+                        pending={deletingId === category.id}
+                        onDelete={() => void removeCategory(category)}
+                      />
+                    </div>
                   </div>
                 </div>
               );
@@ -485,14 +564,31 @@ function CategoriesPage() {
                       </td>
 
                       <td className="px-5 py-4">
-                        <button
-                          type="button"
-                          aria-label={`Edit ${category.name}`}
-                          onClick={() => openEdit(category)}
-                          className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                        >
-                          Edit
-                        </button>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            aria-label={`Edit ${category.name}`}
+                            onClick={() => openEdit(category)}
+                            className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                          >
+                            Edit
+                          </button>
+                          <DeleteCategoryButton
+                            category={category}
+                            locked={
+                              categoryHasBookedRoom(rooms, category.id) !==
+                              false
+                            }
+                            title={
+                              categoryHasBookedRoom(rooms, category.id)
+                                ? "This category has a booked room, so it cannot be deleted."
+                                : undefined
+                            }
+                            pending={deletingId === category.id}
+                            compact
+                            onDelete={() => void removeCategory(category)}
+                          />
+                        </div>
                       </td>
                     </tr>
                   );
@@ -549,6 +645,63 @@ function CategoriesPage() {
         />
       ) : null}
     </div>
+  );
+}
+
+function categoryHasBookedRoom(
+  rooms: HotelRoom[] | undefined,
+  categoryId: number,
+): boolean | null {
+  if (!rooms) {
+    return null;
+  }
+
+  return rooms.some(
+    (room) => room.categoryId === categoryId && room.bookingCount > 0,
+  );
+}
+
+function assignedRoomCount(
+  rooms: HotelRoom[] | undefined,
+  categoryId: number,
+): number | null {
+  if (!rooms) {
+    return null;
+  }
+
+  return rooms.filter((room) => room.categoryId === categoryId).length;
+}
+
+function DeleteCategoryButton({
+  category,
+  locked,
+  title,
+  pending,
+  compact = false,
+  onDelete,
+}: {
+  category: RoomCategory;
+  locked: boolean;
+  title?: string;
+  pending: boolean;
+  compact?: boolean;
+  onDelete: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={`Delete ${category.name}`}
+      disabled={locked || pending}
+      title={title}
+      onClick={onDelete}
+      className={
+        compact
+          ? "rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+          : "rounded-xl bg-red-600 px-3 py-2.5 text-sm font-medium text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+      }
+    >
+      {pending ? "Deleting..." : "Delete"}
+    </button>
   );
 }
 

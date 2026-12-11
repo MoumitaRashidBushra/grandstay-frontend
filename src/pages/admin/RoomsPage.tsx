@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Swal from "sweetalert2";
 import type { LucideIcon } from "lucide-react";
 import {
   BedDouble,
@@ -21,6 +22,7 @@ import type {
 import {
   catalogErrorMessage,
   createRoom,
+  deleteRoom,
   listCategories,
   listRooms,
   updateRoom,
@@ -66,6 +68,7 @@ function RoomsPage() {
   const [category, setCategory] = useState("");
   const [dialog, setDialog] = useState<DialogState>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const roomsQuery = useQuery({
     queryKey: ["admin-rooms"],
@@ -83,6 +86,19 @@ function RoomsPage() {
     await queryClient.invalidateQueries({ queryKey: ["admin-rooms"] });
     await queryClient.invalidateQueries({ queryKey: ["room-categories"] });
   };
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => deleteRoom(id),
+    onSuccess: async () => {
+      await refreshRooms();
+      setDeletingId(null);
+      setFormError(null);
+    },
+    onError: (error: unknown) => {
+      setDeletingId(null);
+      setFormError(catalogErrorMessage(error, "Could not delete this room."));
+    },
+  });
 
   const saveMutation = useMutation({
     mutationFn: async (
@@ -152,6 +168,33 @@ function RoomsPage() {
     setSearch("");
     setStatus("");
     setCategory("");
+  };
+
+  const removeRoom = async (room: HotelRoom) => {
+    if (room.bookingCount > 0) {
+      return;
+    }
+
+    const result = await Swal.fire({
+      title: `Delete room ${room.number}?`,
+      text: `This removes room ${room.number} from the inventory.`,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonText: "Confirm",
+      cancelButtonText: "No",
+      confirmButtonColor: "#dc2626",
+      cancelButtonColor: "#64748b",
+      reverseButtons: true,
+      focusCancel: true,
+    });
+
+    if (!result.isConfirmed) {
+      return;
+    }
+
+    setFormError(null);
+    setDeletingId(room.id);
+    deleteMutation.mutate(room.id);
   };
 
   const summaryValue = (label: string): string => {
@@ -263,6 +306,15 @@ function RoomsPage() {
             categoriesQuery.error,
             "Could not load room categories.",
           )}
+        </p>
+      ) : null}
+
+      {formError && !dialog ? (
+        <p
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          {formError}
         </p>
       ) : null}
 
@@ -430,17 +482,33 @@ function RoomsPage() {
                       ) : null}
                     </td>
                     <td className="px-5 py-4">
-                      <button
-                        type="button"
-                        aria-label={`Edit room ${room.number}`}
-                        onClick={() => {
-                          setFormError(null);
-                          setDialog({ mode: "edit", room });
-                        }}
-                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                      >
-                        Edit
-                      </button>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          aria-label={`Edit room ${room.number}`}
+                          onClick={() => {
+                            setFormError(null);
+                            setDialog({ mode: "edit", room });
+                          }}
+                          className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Delete room ${room.number}`}
+                          disabled={room.bookingCount > 0 || deletingId === room.id}
+                          title={
+                            room.bookingCount > 0
+                              ? "This room is booked, so it cannot be deleted."
+                              : undefined
+                          }
+                          onClick={() => void removeRoom(room)}
+                          className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          {deletingId === room.id ? "Deleting..." : "Delete"}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))

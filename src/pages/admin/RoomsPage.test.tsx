@@ -3,12 +3,20 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   createRoom,
+  deleteRoom,
   listCategories,
   listRooms,
   updateRoom,
   updateRoomStatus,
 } from "../../services/roomCatalogService";
 import RoomsPage from "./RoomsPage";
+
+jest.mock("sweetalert2", () => ({
+  __esModule: true,
+  default: {
+    fire: jest.fn().mockResolvedValue({ isConfirmed: true }),
+  },
+}));
 
 jest.mock("../../services/roomCatalogService", () => {
   const actual = jest.requireActual("../../services/roomCatalogService");
@@ -20,6 +28,7 @@ jest.mock("../../services/roomCatalogService", () => {
     createRoom: jest.fn(),
     updateRoom: jest.fn(),
     updateRoomStatus: jest.fn(),
+    deleteRoom: jest.fn(),
   };
 });
 
@@ -99,6 +108,10 @@ describe("RoomsPage", () => {
       ...rooms[1],
       status: "MAINTENANCE",
     });
+    jest.mocked(deleteRoom).mockResolvedValue({
+      message: "Room deleted successfully",
+      id: 11,
+    });
   });
 
   it("lists rooms and filters occupied stays", async () => {
@@ -160,6 +173,24 @@ describe("RoomsPage", () => {
       expect(updateRoomStatus).toHaveBeenCalledWith(11, {
         status: "MAINTENANCE",
       });
+    });
+  });
+
+  it("deletes an open room and keeps a booked room", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(
+      await screen.findByRole("button", { name: "Delete room 102" }),
+    ).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: "Delete room 101" }),
+    ).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Delete room 102" }));
+
+    await waitFor(() => {
+      expect(deleteRoom).toHaveBeenCalledWith(11);
     });
   });
 });

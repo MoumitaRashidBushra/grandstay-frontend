@@ -3,11 +3,19 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   createCategory,
+  deleteCategory,
   listCategories,
   listRooms,
   updateCategory,
 } from "../../services/roomCatalogService";
 import CategoriesPage from "./CategoriesPage";
+
+jest.mock("sweetalert2", () => ({
+  __esModule: true,
+  default: {
+    fire: jest.fn().mockResolvedValue({ isConfirmed: true }),
+  },
+}));
 
 jest.mock("../../services/roomCatalogService", () => {
   const actual = jest.requireActual("../../services/roomCatalogService");
@@ -18,6 +26,7 @@ jest.mock("../../services/roomCatalogService", () => {
     listRooms: jest.fn(),
     createCategory: jest.fn(),
     updateCategory: jest.fn(),
+    deleteCategory: jest.fn(),
   };
 });
 
@@ -103,6 +112,10 @@ describe("CategoriesPage", () => {
       ...categories[0],
       nightlyPrice: "2800.00",
     });
+    jest.mocked(deleteCategory).mockResolvedValue({
+      message: "Room category deleted successfully",
+      id: 2,
+    });
   });
 
   it("lists categories and room counts", async () => {
@@ -171,6 +184,25 @@ describe("CategoriesPage", () => {
         categoryId: 1,
         nightlyPrice: 2800,
       });
+    });
+  });
+
+  it("deletes an unused category and keeps one that has a booked room", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const deleteDeluxe = await screen.findAllByRole("button", {
+      name: "Delete Deluxe",
+    });
+    expect(deleteDeluxe[0]).toBeEnabled();
+    expect(
+      screen.getAllByRole("button", { name: "Delete Standard" })[0],
+    ).toBeDisabled();
+
+    await user.click(deleteDeluxe[0]);
+
+    await waitFor(() => {
+      expect(deleteCategory).toHaveBeenCalledWith(2);
     });
   });
 });
