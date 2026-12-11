@@ -497,7 +497,9 @@ function RoomsPage() {
                         <button
                           type="button"
                           aria-label={`Delete room ${room.number}`}
-                          disabled={room.bookingCount > 0 || deletingId === room.id}
+                          disabled={
+                            room.bookingCount > 0 || deletingId === room.id
+                          }
                           title={
                             room.bookingCount > 0
                               ? "This room is booked, so it cannot be deleted."
