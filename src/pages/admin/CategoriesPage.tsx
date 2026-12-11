@@ -1,3 +1,5 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { LucideIcon } from "lucide-react";
 import {
   BedDouble,
   CheckCircle2,
@@ -10,101 +12,163 @@ import {
   Users,
 } from "lucide-react";
 import { useState } from "react";
+import CategoryDialog from "../../components/admin/CategoryDialog";
 import FilterPanel from "../../components/FilterPanel";
 import PageHeader from "../../components/PageHeader";
+import type {
+  CreateCategoryInput,
+  RoomCategory,
+  UpdateCategoryInput,
+} from "../../services/roomCatalogService";
+import {
+  catalogErrorMessage,
+  createCategory,
+  formatTaka,
+  listCategories,
+  listRooms,
+  updateCategory,
+} from "../../services/roomCatalogService";
 
-// Room categories defined in the GrandStay SRS.
-const categories = [
-  {
-    name: "Standard",
+const categoryStyles: Record<
+  string,
+  { code: string; icon: LucideIcon; color: string; accent: string }
+> = {
+  Standard: {
     code: "STD",
-    price: 2500,
-    capacity: 2,
-    description:
-      "A comfortable and practical stay for individual guests or couples.",
-    features: ["Free Wi-Fi", "Air Conditioning", "Television"],
     icon: BedDouble,
     color: "bg-sky-50 text-sky-700",
     accent: "bg-sky-500",
   },
-  {
-    name: "Deluxe",
+  Deluxe: {
     code: "DLX",
-    price: 4000,
-    capacity: 3,
-    description: "An enhanced room experience with extra comfort and space.",
-    features: ["Free Wi-Fi", "Air Conditioning", "Television", "Coffee"],
     icon: Hotel,
     color: "bg-emerald-50 text-emerald-700",
     accent: "bg-emerald-500",
   },
-  {
-    name: "Suite",
+  Suite: {
     code: "STE",
-    price: 7000,
-    capacity: 4,
-    description:
-      "A spacious accommodation designed for a premium hotel experience.",
-    features: ["Free Wi-Fi", "Air Conditioning", "Television", "Coffee"],
     icon: Sparkles,
     color: "bg-violet-50 text-violet-700",
     accent: "bg-violet-500",
   },
-];
+};
 
-const summaryItems = [
-  {
-    label: "Total Categories",
-    value: "3",
-    icon: Hotel,
-    color: "text-emerald-700",
-    background: "bg-emerald-50",
-  },
-  {
-    label: "Total Rooms",
-    value: "—",
-    icon: BedDouble,
-    color: "text-blue-700",
-    background: "bg-blue-50",
-  },
-  {
-    label: "Average Capacity",
-    value: "—",
-    icon: Users,
-    color: "text-violet-700",
-    background: "bg-violet-50",
-  },
-  {
-    label: "Starting Price",
-    value: "৳2,500",
-    icon: CircleDollarSign,
-    color: "text-amber-700",
-    background: "bg-amber-50",
-  },
-];
+type DialogState =
+  { mode: "create" } | { mode: "edit"; category: RoomCategory } | null;
+
+function styleFor(name: string) {
+  return (
+    categoryStyles[name] ?? {
+      code: name.slice(0, 3).toUpperCase(),
+      icon: BedDouble,
+      color: "bg-slate-100 text-slate-700",
+      accent: "bg-slate-400",
+    }
+  );
+}
 
 function CategoriesPage() {
-  // Store category search and filter values.
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
+  const [dialog, setDialog] = useState<DialogState>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
-  // Filter the category list using local UI state.
+  const categoriesQuery = useQuery({
+    queryKey: ["room-categories"],
+    queryFn: listCategories,
+  });
+  const roomsQuery = useQuery({
+    queryKey: ["admin-rooms"],
+    queryFn: listRooms,
+  });
+
+  const categories = categoriesQuery.data ?? [];
+  const rooms = roomsQuery.data;
+
+  const refreshCatalog = async () => {
+    await queryClient.invalidateQueries({ queryKey: ["room-categories"] });
+    await queryClient.invalidateQueries({ queryKey: ["admin-rooms"] });
+  };
+
+  const createMutation = useMutation({
+    mutationFn: (input: CreateCategoryInput) => createCategory(input),
+    onSuccess: async () => {
+      await refreshCatalog();
+      setDialog(null);
+      setFormError(null);
+    },
+    onError: (error: unknown) => {
+      setFormError(catalogErrorMessage(error, "Could not add this category."));
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: (input: UpdateCategoryInput) => updateCategory(input),
+    onSuccess: async () => {
+      await refreshCatalog();
+      setDialog(null);
+      setFormError(null);
+    },
+    onError: (error: unknown) => {
+      setFormError(
+        catalogErrorMessage(error, "Could not update this category."),
+      );
+    },
+  });
+
   const filteredCategories = categories.filter((category) => {
     const matchesSearch = category.name
       .toLowerCase()
       .includes(search.toLowerCase());
-
     const matchesCategory =
-      selectedCategory === "" || category.code === selectedCategory;
+      selectedCategory === "" || String(category.id) === selectedCategory;
 
     return matchesSearch && matchesCategory;
   });
 
-  // Reset all filters.
   const clearFilters = () => {
     setSearch("");
     setSelectedCategory("");
   };
+
+  const openEdit = (category: RoomCategory) => {
+    setFormError(null);
+    setDialog({ mode: "edit", category });
+  };
+
+  const summaryItems = [
+    {
+      label: "Total Categories",
+      value: categoriesQuery.data ? String(categories.length) : "—",
+      icon: Hotel,
+      color: "text-emerald-700",
+      background: "bg-emerald-50",
+    },
+    {
+      label: "Total Rooms",
+      value: rooms ? String(rooms.length) : "—",
+      icon: BedDouble,
+      color: "text-blue-700",
+      background: "bg-blue-50",
+    },
+    {
+      label: "Average Capacity",
+      value: categoriesQuery.data ? averageCapacity(categories) : "—",
+      icon: Users,
+      color: "text-violet-700",
+      background: "bg-violet-50",
+    },
+    {
+      label: "Starting Price",
+      value: categoriesQuery.data ? startingPrice(categories) : "—",
+      icon: CircleDollarSign,
+      color: "text-amber-700",
+      background: "bg-amber-50",
+    },
+  ];
+
+  const isSubmitting = createMutation.isPending || updateMutation.isPending;
 
   return (
     <div className="mx-auto max-w-7xl space-y-7">
@@ -115,9 +179,11 @@ function CategoriesPage() {
         action={
           <button
             type="button"
-            disabled
-            title="Category creation will be available after API integration"
-            className="flex cursor-not-allowed items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-500 opacity-75 shadow-sm sm:self-auto"
+            onClick={() => {
+              setFormError(null);
+              setDialog({ mode: "create" });
+            }}
+            className="flex items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-emerald-950 shadow-sm transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 sm:self-auto"
           >
             <Plus size={18} className="text-emerald-700" />
             Add Category
@@ -125,7 +191,27 @@ function CategoriesPage() {
         }
       />
 
-      {/* Category overview */}
+      {categoriesQuery.isError ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          <p>
+            {catalogErrorMessage(
+              categoriesQuery.error,
+              "Could not load categories.",
+            )}
+          </p>
+          <button
+            type="button"
+            onClick={() => void categoriesQuery.refetch()}
+            className="mt-2 font-medium underline"
+          >
+            Try again
+          </button>
+        </div>
+      ) : null}
+
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {summaryItems.map((item) => {
           const Icon = item.icon;
@@ -151,7 +237,6 @@ function CategoriesPage() {
         })}
       </section>
 
-      {/* Category cards */}
       <section className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
@@ -165,87 +250,118 @@ function CategoriesPage() {
           </div>
 
           <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
-            3 Categories
+            {categoriesQuery.data
+              ? `${categories.length} Categories`
+              : "— Categories"}
           </span>
         </div>
 
-        <div className="grid gap-5 lg:grid-cols-3">
-          {categories.map((category) => {
-            const Icon = category.icon;
+        {categoriesQuery.isPending ? (
+          <p
+            role="status"
+            className="rounded-2xl border border-slate-200 bg-white px-5 py-12 text-center text-sm text-slate-500 shadow-sm"
+          >
+            Loading room categories...
+          </p>
+        ) : categories.length === 0 ? (
+          <p className="rounded-2xl border border-slate-200 bg-white px-5 py-12 text-center text-sm text-slate-500 shadow-sm">
+            No categories yet. Add one to set pricing and guest capacity.
+          </p>
+        ) : (
+          <div className="grid gap-5 lg:grid-cols-3">
+            {categories.map((category) => {
+              const appearance = styleFor(category.name);
+              const Icon = appearance.icon;
 
-            return (
-              <div
-                key={category.code}
-                className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-md"
-              >
-                <div className={`h-1.5 ${category.accent}`} />
+              return (
+                <div
+                  key={category.id}
+                  className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-md"
+                >
+                  <div className={`h-1.5 ${appearance.accent}`} />
 
-                <div className="p-5">
-                  <div className="flex items-start justify-between">
-                    <div className={`rounded-xl p-3 ${category.color}`}>
-                      <Icon size={23} />
+                  <div className="p-5">
+                    <div className="flex items-start justify-between">
+                      <div className={`rounded-xl p-3 ${appearance.color}`}>
+                        <Icon size={23} />
+                      </div>
+
+                      <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
+                        {appearance.code}
+                      </span>
                     </div>
 
-                    <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
-                      {category.code}
-                    </span>
-                  </div>
+                    <h3 className="mt-5 text-xl font-semibold text-emerald-950">
+                      {category.name}
+                    </h3>
 
-                  <h3 className="mt-5 text-xl font-semibold text-emerald-950">
-                    {category.name}
-                  </h3>
-
-                  <p className="mt-2 min-h-10 text-sm leading-6 text-slate-500">
-                    {category.description}
-                  </p>
-
-                  <div className="mt-5 flex items-end justify-between border-b border-slate-100 pb-5">
-                    <div>
-                      <p className="text-xs text-slate-400">Price per night</p>
-
-                      <p className="mt-1 text-2xl font-bold text-emerald-950">
-                        ৳{category.price.toLocaleString("en-IN")}
-                      </p>
-                    </div>
-
-                    <div className="text-right">
-                      <p className="text-xs text-slate-400">Guest capacity</p>
-
-                      <p className="mt-1 flex items-center justify-end gap-1.5 text-sm font-semibold text-slate-700">
-                        <Users size={16} />
-                        {category.capacity} Guests
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="mt-5">
-                    <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      Room Highlights
+                    <p className="mt-2 min-h-10 text-sm leading-6 text-slate-500">
+                      {category.description || "No description yet."}
                     </p>
 
-                    <div className="flex flex-wrap gap-2">
-                      {category.features.map((feature) => (
-                        <span
-                          key={feature}
-                          className="flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs text-slate-600"
-                        >
-                          <CheckCircle2
-                            size={13}
-                            className="text-emerald-600"
-                          />
-                          {feature}
-                        </span>
-                      ))}
+                    <div className="mt-5 flex items-end justify-between border-b border-slate-100 pb-5">
+                      <div>
+                        <p className="text-xs text-slate-400">
+                          Price per night
+                        </p>
+
+                        <p className="mt-1 text-2xl font-bold text-emerald-950">
+                          {formatTaka(category.nightlyPrice)}
+                        </p>
+                      </div>
+
+                      <div className="text-right">
+                        <p className="text-xs text-slate-400">Guest capacity</p>
+
+                        <p className="mt-1 flex items-center justify-end gap-1.5 text-sm font-semibold text-slate-700">
+                          <Users size={16} />
+                          {category.capacity} Guests
+                        </p>
+                      </div>
                     </div>
+
+                    <div className="mt-5">
+                      <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        Room Highlights
+                      </p>
+
+                      {category.facilities.length > 0 ? (
+                        <div className="flex flex-wrap gap-2">
+                          {category.facilities.map((feature) => (
+                            <span
+                              key={feature}
+                              className="flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs text-slate-600"
+                            >
+                              <CheckCircle2
+                                size={13}
+                                className="text-emerald-600"
+                              />
+                              {feature}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-xs text-slate-400">
+                          No highlights listed.
+                        </p>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => openEdit(category)}
+                      className="mt-5 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                    >
+                      Edit Category
+                    </button>
                   </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </section>
 
-      {/* Category filters */}
       <FilterPanel
         title="Find Categories"
         description="Search and filter room categories."
@@ -295,7 +411,7 @@ function CategoriesPage() {
               <option value="">All Categories</option>
 
               {categories.map((category) => (
-                <option key={category.code} value={category.code}>
+                <option key={category.id} value={category.id}>
                   {category.name}
                 </option>
               ))}
@@ -304,7 +420,6 @@ function CategoriesPage() {
         </div>
       </FilterPanel>
 
-      {/* Category management table */}
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="border-b border-slate-200 px-5 py-5 sm:px-6">
           <h2 className="font-semibold text-emerald-950">Category Overview</h2>
@@ -323,38 +438,68 @@ function CategoriesPage() {
                 <th className="px-5 py-4 font-semibold">Price / Night</th>
                 <th className="px-5 py-4 font-semibold">Capacity</th>
                 <th className="px-5 py-4 font-semibold">Assigned Rooms</th>
+                <th className="px-5 py-4 font-semibold">Actions</th>
               </tr>
             </thead>
 
             <tbody className="divide-y divide-slate-100">
-              {filteredCategories.length > 0 ? (
-                filteredCategories.map((category) => (
-                  <tr
-                    key={category.code}
-                    className="transition hover:bg-slate-50"
+              {categoriesQuery.isPending ? (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="px-5 py-14 text-center text-sm text-slate-500"
                   >
-                    <td className="px-5 py-4 font-medium text-slate-800">
-                      {category.name}
-                    </td>
+                    Loading room categories...
+                  </td>
+                </tr>
+              ) : filteredCategories.length > 0 ? (
+                filteredCategories.map((category) => {
+                  const assigned = rooms
+                    ? rooms.filter((room) => room.categoryId === category.id)
+                        .length
+                    : null;
 
-                    <td className="px-5 py-4 text-slate-500">
-                      {category.code}
-                    </td>
+                  return (
+                    <tr
+                      key={category.id}
+                      className="transition hover:bg-slate-50"
+                    >
+                      <td className="px-5 py-4 font-medium text-slate-800">
+                        {category.name}
+                      </td>
 
-                    <td className="px-5 py-4 font-semibold text-emerald-800">
-                      ৳{category.price.toLocaleString("en-IN")}
-                    </td>
+                      <td className="px-5 py-4 text-slate-500">
+                        {styleFor(category.name).code}
+                      </td>
 
-                    <td className="px-5 py-4 text-slate-600">
-                      {category.capacity} Guests
-                    </td>
+                      <td className="px-5 py-4 font-semibold text-emerald-800">
+                        {formatTaka(category.nightlyPrice)}
+                      </td>
 
-                    <td className="px-5 py-4 text-slate-500">—</td>
-                  </tr>
-                ))
+                      <td className="px-5 py-4 text-slate-600">
+                        {category.capacity} Guests
+                      </td>
+
+                      <td className="px-5 py-4 text-slate-500">
+                        {assigned === null ? "—" : assigned}
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <button
+                          type="button"
+                          aria-label={`Edit ${category.name}`}
+                          onClick={() => openEdit(category)}
+                          className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          Edit
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
               ) : (
                 <tr>
-                  <td colSpan={5} className="px-5 py-14 text-center">
+                  <td colSpan={6} className="px-5 py-14 text-center">
                     <BedDouble size={30} className="mx-auto text-slate-300" />
 
                     <p className="mt-3 font-medium text-slate-700">
@@ -373,13 +518,62 @@ function CategoriesPage() {
 
         <div className="border-t border-slate-100 px-5 py-3">
           <p className="text-xs text-slate-400">
-            Showing {filteredCategories.length} of {categories.length}{" "}
-            categories
+            {categoriesQuery.isPending
+              ? "Loading categories..."
+              : `Showing ${filteredCategories.length} of ${categories.length} categories. Price changes apply to new bookings only.`}
           </p>
         </div>
       </section>
+
+      {dialog ? (
+        <CategoryDialog
+          key={dialog.mode === "edit" ? dialog.category.id : "create"}
+          mode={dialog.mode}
+          category={dialog.mode === "edit" ? dialog.category : undefined}
+          isSubmitting={isSubmitting}
+          errorMessage={formError}
+          onClose={() => {
+            if (!isSubmitting) {
+              setDialog(null);
+              setFormError(null);
+            }
+          }}
+          onCreate={(input) => {
+            setFormError(null);
+            createMutation.mutate(input);
+          }}
+          onUpdate={(input) => {
+            setFormError(null);
+            updateMutation.mutate(input);
+          }}
+        />
+      ) : null}
     </div>
   );
+}
+
+function averageCapacity(categories: RoomCategory[]): string {
+  if (categories.length === 0) {
+    return "—";
+  }
+
+  const average =
+    categories.reduce((sum, category) => sum + category.capacity, 0) /
+    categories.length;
+
+  return Number.isInteger(average) ? String(average) : average.toFixed(1);
+}
+
+function startingPrice(categories: RoomCategory[]): string {
+  if (categories.length === 0) {
+    return "—";
+  }
+
+  const lowest = Math.min(
+    ...categories.map((category) => Number(category.nightlyPrice)),
+  );
+
+  return formatTaka(lowest);
 }
 
 export default CategoriesPage;

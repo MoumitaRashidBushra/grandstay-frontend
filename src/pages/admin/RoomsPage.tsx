@@ -1,3 +1,4 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { LucideIcon } from "lucide-react";
 import {
   BedDouble,
@@ -8,16 +9,26 @@ import {
   Wrench,
 } from "lucide-react";
 import { useState } from "react";
+import RoomDialog from "../../components/admin/RoomDialog";
 import FilterPanel from "../../components/FilterPanel";
 import PageHeader from "../../components/PageHeader";
+import type {
+  CreateRoomInput,
+  HotelRoom,
+  RoomDraft,
+  RoomStatus,
+} from "../../services/roomCatalogService";
+import {
+  catalogErrorMessage,
+  createRoom,
+  listCategories,
+  listRooms,
+  updateRoom,
+  updateRoomStatus,
+} from "../../services/roomCatalogService";
 
-// Available room statuses.
 const roomStatuses = ["OCCUPIED", "AVAILABLE", "MAINTENANCE", "RETIRED"];
 
-// Available room categories from the SRS.
-const roomCategories = ["STANDARD", "DELUXE", "SUITE"];
-
-// Room summary card information.
 const roomSummaryCards: {
   label: string;
   icon: LucideIcon;
@@ -45,17 +56,125 @@ const roomSummaryCards: {
   },
 ];
 
+type DialogState =
+  { mode: "create" } | { mode: "edit"; room: HotelRoom } | null;
+
 function RoomsPage() {
-  // Store room filter values.
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [category, setCategory] = useState("");
+  const [dialog, setDialog] = useState<DialogState>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
-  // Reset all filter values.
+  const roomsQuery = useQuery({
+    queryKey: ["admin-rooms"],
+    queryFn: listRooms,
+  });
+  const categoriesQuery = useQuery({
+    queryKey: ["room-categories"],
+    queryFn: listCategories,
+  });
+
+  const rooms = roomsQuery.data ?? [];
+  const categories = categoriesQuery.data ?? [];
+
+  const refreshRooms = async () => {
+    await queryClient.invalidateQueries({ queryKey: ["admin-rooms"] });
+    await queryClient.invalidateQueries({ queryKey: ["room-categories"] });
+  };
+
+  const saveMutation = useMutation({
+    mutationFn: async (
+      input:
+        | { mode: "create"; draft: CreateRoomInput }
+        | { mode: "edit"; room: HotelRoom; draft: RoomDraft },
+    ) => {
+      if (input.mode === "create") {
+        return createRoom(input.draft);
+      }
+
+      const { room, draft } = input;
+      const patch: {
+        number?: string;
+        categoryId?: number;
+        floor?: number;
+      } = {};
+
+      if (draft.number !== room.number) {
+        patch.number = draft.number;
+      }
+
+      if (draft.floor !== room.floor) {
+        patch.floor = draft.floor;
+      }
+
+      if (draft.categoryId !== room.categoryId && room.bookingCount === 0) {
+        patch.categoryId = draft.categoryId;
+      }
+
+      if (Object.keys(patch).length > 0) {
+        await updateRoom(room.id, patch);
+      }
+
+      if (draft.status !== room.status) {
+        const note = draft.statusNote.trim();
+        await updateRoomStatus(room.id, {
+          status: draft.status,
+          ...(note ? { statusNote: note } : {}),
+        });
+      }
+    },
+    onSuccess: async () => {
+      await refreshRooms();
+      setDialog(null);
+      setFormError(null);
+    },
+    onError: (error: unknown) => {
+      setFormError(catalogErrorMessage(error, "Could not save this room."));
+    },
+  });
+
+  const filteredRooms = rooms.filter((room) => {
+    const matchesSearch = room.number
+      .toLowerCase()
+      .includes(search.trim().toLowerCase());
+    const matchesStatus =
+      status === "" ||
+      (status === "OCCUPIED" ? room.occupied : room.status === status);
+    const matchesCategory =
+      category === "" || String(room.categoryId) === category;
+
+    return matchesSearch && matchesStatus && matchesCategory;
+  });
+
   const clearFilters = () => {
     setSearch("");
     setStatus("");
     setCategory("");
+  };
+
+  const summaryValue = (label: string): string => {
+    if (!roomsQuery.data) {
+      return "—";
+    }
+
+    if (label === "Total Rooms") {
+      return String(rooms.length);
+    }
+
+    if (label === "Occupied Rooms") {
+      return String(rooms.filter((room) => room.occupied).length);
+    }
+
+    if (label === "Available Rooms") {
+      return String(
+        rooms.filter((room) => room.status === "AVAILABLE" && !room.occupied)
+          .length,
+      );
+    }
+
+    return String(rooms.filter((room) => room.status === "MAINTENANCE").length);
   };
 
   return (
@@ -67,9 +186,11 @@ function RoomsPage() {
         action={
           <button
             type="button"
-            disabled
-            title="Room creation will be available after API integration"
-            className="flex cursor-not-allowed items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-500 opacity-75 shadow-sm sm:self-auto"
+            onClick={() => {
+              setFormError(null);
+              setDialog({ mode: "create" });
+            }}
+            className="flex items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-emerald-950 shadow-sm transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 sm:self-auto"
           >
             <BedDouble size={18} className="text-emerald-700" />
             Add New Room
@@ -77,7 +198,6 @@ function RoomsPage() {
         }
       />
 
-      {/* Room summary cards */}
       <section>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-emerald-950">
@@ -85,7 +205,7 @@ function RoomsPage() {
           </h2>
 
           <span className="text-xs text-slate-400">
-            Live data when connected
+            {roomsQuery.data ? `${rooms.length} rooms` : "—"}
           </span>
         </div>
 
@@ -104,7 +224,9 @@ function RoomsPage() {
                 </div>
 
                 <div className="mt-3 flex items-center justify-between">
-                  <p className="text-3xl font-bold text-emerald-950">—</p>
+                  <p className="text-3xl font-bold text-emerald-950">
+                    {summaryValue(item.label)}
+                  </p>
 
                   <Icon size={21} className="text-slate-400" />
                 </div>
@@ -114,7 +236,36 @@ function RoomsPage() {
         </div>
       </section>
 
-      {/* Room filters */}
+      {roomsQuery.isError ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          <p>
+            {catalogErrorMessage(roomsQuery.error, "Could not load rooms.")}
+          </p>
+          <button
+            type="button"
+            onClick={() => void roomsQuery.refetch()}
+            className="mt-2 font-medium underline"
+          >
+            Try again
+          </button>
+        </div>
+      ) : null}
+
+      {categoriesQuery.isError ? (
+        <p
+          role="alert"
+          className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+        >
+          {catalogErrorMessage(
+            categoriesQuery.error,
+            "Could not load room categories.",
+          )}
+        </p>
+      ) : null}
+
       <FilterPanel
         title="Filter Rooms"
         description="Find rooms using different criteria."
@@ -122,7 +273,6 @@ function RoomsPage() {
         onClear={clearFilters}
       >
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {/* Search field */}
           <div className="sm:col-span-2 lg:col-span-1">
             <label
               htmlFor="room-search"
@@ -148,7 +298,6 @@ function RoomsPage() {
             </div>
           </div>
 
-          {/* Room status */}
           <div>
             <label
               htmlFor="room-status"
@@ -173,7 +322,6 @@ function RoomsPage() {
             </select>
           </div>
 
-          {/* Room category */}
           <div>
             <label
               htmlFor="room-category"
@@ -190,9 +338,9 @@ function RoomsPage() {
             >
               <option value="">All Categories</option>
 
-              {roomCategories.map((item) => (
-                <option key={item} value={item}>
-                  {item}
+              {categories.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
                 </option>
               ))}
             </select>
@@ -200,7 +348,6 @@ function RoomsPage() {
         </div>
       </FilterPanel>
 
-      {/* Room inventory table */}
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="border-b border-slate-200 px-5 py-5 sm:px-6">
           <h2 className="font-semibold text-emerald-950">Room Inventory</h2>
@@ -223,26 +370,136 @@ function RoomsPage() {
             </thead>
 
             <tbody>
-              <tr>
-                <td colSpan={5} className="px-5 py-16 text-center">
-                  <BedDouble size={32} className="mx-auto text-slate-300" />
+              {roomsQuery.isPending ? (
+                <tr>
+                  <td
+                    colSpan={5}
+                    className="px-5 py-16 text-center text-sm text-slate-500"
+                  >
+                    Loading rooms...
+                  </td>
+                </tr>
+              ) : filteredRooms.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-5 py-16 text-center">
+                    <BedDouble size={32} className="mx-auto text-slate-300" />
 
-                  <p className="mt-3 font-medium text-slate-700">
-                    No room data available
-                  </p>
+                    <p className="mt-3 font-medium text-slate-700">
+                      {rooms.length === 0 ? "No rooms yet" : "No rooms found"}
+                    </p>
 
-                  <p className="mt-1 text-xs text-slate-400">
-                    Room information will appear here when the backend API is
-                    connected.
-                  </p>
-                </td>
-              </tr>
+                    <p className="mt-1 text-xs text-slate-400">
+                      {rooms.length === 0
+                        ? "Add a room to start the inventory."
+                        : "Try changing your search or filter."}
+                    </p>
+                  </td>
+                </tr>
+              ) : (
+                filteredRooms.map((room) => (
+                  <tr key={room.id} className="border-t border-slate-100">
+                    <td className="px-5 py-4">
+                      <p className="font-medium text-slate-800">
+                        {room.number}
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-400">
+                        Floor {room.floor}
+                      </p>
+                    </td>
+                    <td className="px-5 py-4 text-slate-600">
+                      {room.category.name}
+                    </td>
+                    <td className="px-5 py-4 text-slate-600">
+                      {room.category.capacity} Guests
+                    </td>
+                    <td className="px-5 py-4">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={statusBadgeClass(room.status)}>
+                          {room.status.replace("_", " ")}
+                        </span>
+                        {room.occupied ? (
+                          <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700">
+                            OCCUPIED
+                          </span>
+                        ) : null}
+                      </div>
+                      {room.statusNote ? (
+                        <p className="mt-1 max-w-48 text-xs text-slate-400">
+                          {room.statusNote}
+                        </p>
+                      ) : null}
+                    </td>
+                    <td className="px-5 py-4">
+                      <button
+                        type="button"
+                        aria-label={`Edit room ${room.number}`}
+                        onClick={() => {
+                          setFormError(null);
+                          setDialog({ mode: "edit", room });
+                        }}
+                        className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        Edit
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
+
+        {roomsQuery.data ? (
+          <div className="border-t border-slate-100 px-5 py-3">
+            <p className="text-xs text-slate-400">
+              Showing {filteredRooms.length} of {rooms.length} rooms
+            </p>
+          </div>
+        ) : null}
       </section>
+
+      {dialog ? (
+        <RoomDialog
+          key={dialog.mode === "edit" ? dialog.room.id : "create"}
+          mode={dialog.mode}
+          room={dialog.mode === "edit" ? dialog.room : undefined}
+          categories={categories}
+          isSubmitting={saveMutation.isPending}
+          errorMessage={formError}
+          onClose={() => {
+            if (!saveMutation.isPending) {
+              setDialog(null);
+              setFormError(null);
+            }
+          }}
+          onCreate={(draft) => {
+            setFormError(null);
+            saveMutation.mutate({ mode: "create", draft });
+          }}
+          onUpdate={(draft) => {
+            if (dialog.mode !== "edit") {
+              return;
+            }
+
+            setFormError(null);
+            saveMutation.mutate({ mode: "edit", room: dialog.room, draft });
+          }}
+        />
+      ) : null}
     </div>
   );
+}
+
+function statusBadgeClass(status: RoomStatus): string {
+  if (status === "AVAILABLE") {
+    return "rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700";
+  }
+
+  if (status === "MAINTENANCE") {
+    return "rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700";
+  }
+
+  return "rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500";
 }
 
 export default RoomsPage;
