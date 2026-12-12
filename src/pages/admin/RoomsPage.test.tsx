@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import Swal from "sweetalert2";
 import {
   createRoom,
   deleteRoom,
@@ -174,6 +175,73 @@ describe("RoomsPage", () => {
         status: "MAINTENANCE",
       });
     });
+    expect(Swal.fire).not.toHaveBeenCalled();
+  });
+
+  it("warns about preserved bookings when maintenance affects future stays", async () => {
+    const user = userEvent.setup();
+    jest.mocked(updateRoomStatus).mockResolvedValue({
+      ...rooms[1],
+      status: "MAINTENANCE",
+      warnings: {
+        futureConfirmedBookings: [
+          {
+            reference: "GS-261210-00001",
+            leadGuestName: "Test Guest",
+            checkIn: "2027-01-10T00:00:00.000Z",
+            checkOut: "2027-01-12T00:00:00.000Z",
+          },
+        ],
+      },
+    });
+    renderPage();
+
+    await screen.findByText("102");
+    await user.click(screen.getByRole("button", { name: "Edit room 102" }));
+    await user.selectOptions(screen.getByLabelText("Status"), "MAINTENANCE");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() => {
+      expect(Swal.fire).toHaveBeenCalledWith(
+        expect.objectContaining({
+          icon: "warning",
+          title: "Room 102 is in maintenance",
+          html: expect.stringContaining("Existing bookings are preserved."),
+        }),
+      );
+    });
+
+    const warning = jest.mocked(Swal.fire).mock.calls.at(-1)?.[0] as {
+      html?: string;
+    };
+    expect(warning.html).toContain("GS-261210-00001");
+    expect(warning.html).toContain("Test Guest");
+    expect(warning.html).toContain("10 Jan 2027");
+    expect(warning.html).toContain("12 Jan 2027");
+    expect(warning.html).toContain("Check-in");
+    expect(warning.html).toContain("Check-out");
+  });
+
+  it("skips the booking warning when maintenance affects no stays", async () => {
+    const user = userEvent.setup();
+    jest.mocked(updateRoomStatus).mockResolvedValue({
+      ...rooms[1],
+      status: "MAINTENANCE",
+      warnings: { futureConfirmedBookings: [] },
+    });
+    renderPage();
+
+    await screen.findByText("102");
+    await user.click(screen.getByRole("button", { name: "Edit room 102" }));
+    await user.selectOptions(screen.getByLabelText("Status"), "MAINTENANCE");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() => {
+      expect(updateRoomStatus).toHaveBeenCalledWith(11, {
+        status: "MAINTENANCE",
+      });
+    });
+    expect(Swal.fire).not.toHaveBeenCalled();
   });
 
   it("deletes an open room and keeps a booked room", async () => {

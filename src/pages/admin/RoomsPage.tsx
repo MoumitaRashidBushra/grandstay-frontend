@@ -18,6 +18,7 @@ import type {
   HotelRoom,
   RoomDraft,
   RoomStatus,
+  UpdateRoomStatusResponse,
 } from "../../services/roomCatalogService";
 import {
   catalogErrorMessage,
@@ -105,9 +106,10 @@ function RoomsPage() {
       input:
         | { mode: "create"; draft: CreateRoomInput }
         | { mode: "edit"; room: HotelRoom; draft: RoomDraft },
-    ) => {
+    ): Promise<UpdateRoomStatusResponse | null> => {
       if (input.mode === "create") {
-        return createRoom(input.draft);
+        await createRoom(input.draft);
+        return null;
       }
 
       const { room, draft } = input;
@@ -135,16 +137,23 @@ function RoomsPage() {
 
       if (draft.status !== room.status) {
         const note = draft.statusNote.trim();
-        await updateRoomStatus(room.id, {
+        const statusResult = await updateRoomStatus(room.id, {
           status: draft.status,
           ...(note ? { statusNote: note } : {}),
         });
+
+        if (draft.status === "MAINTENANCE") {
+          return statusResult;
+        }
       }
+
+      return null;
     },
-    onSuccess: async () => {
+    onSuccess: async (statusResult) => {
       await refreshRooms();
       setDialog(null);
       setFormError(null);
+      await showMaintenanceBookingWarning(statusResult);
     },
     onError: (error: unknown) => {
       setFormError(catalogErrorMessage(error, "Could not save this room."));
@@ -558,6 +567,54 @@ function RoomsPage() {
       ) : null}
     </div>
   );
+}
+
+async function showMaintenanceBookingWarning(
+  statusResult: UpdateRoomStatusResponse | null,
+) {
+  const bookings = statusResult?.warnings?.futureConfirmedBookings ?? [];
+
+  if (bookings.length === 0) {
+    return;
+  }
+
+  const items = bookings
+    .map(
+      (booking) =>
+        `<li><strong>${escapeHtml(booking.reference)}</strong> — ${escapeHtml(booking.leadGuestName)}<br />Check-in ${escapeHtml(formatStayDate(booking.checkIn))}, Check-out ${escapeHtml(formatStayDate(booking.checkOut))}</li>`,
+    )
+    .join("");
+
+  await Swal.fire({
+    title: `Room ${statusResult?.number ?? ""} is in maintenance`,
+    icon: "warning",
+    html: `<p>Existing bookings are preserved.</p><ul style="margin:12px 0 0;padding-left:1.25rem;text-align:left">${items}</ul>`,
+    confirmButtonText: "OK",
+    confirmButtonColor: "#047857",
+  });
+}
+
+function formatStayDate(value: string): string {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(date);
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
 }
 
 function statusBadgeClass(status: RoomStatus): string {

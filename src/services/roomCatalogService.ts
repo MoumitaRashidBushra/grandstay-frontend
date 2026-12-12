@@ -63,6 +63,19 @@ export interface UpdateRoomStatusInput {
   statusNote?: string;
 }
 
+export interface FutureConfirmedBooking {
+  reference: string;
+  leadGuestName: string;
+  checkIn: string;
+  checkOut: string;
+}
+
+export interface UpdateRoomStatusResponse extends HotelRoom {
+  warnings?: {
+    futureConfirmedBookings: FutureConfirmedBooking[];
+  };
+}
+
 export interface RoomDraft {
   number: string;
   categoryId: number;
@@ -178,8 +191,8 @@ export const deleteRoom = async (
 export const updateRoomStatus = async (
   id: number,
   input: UpdateRoomStatusInput,
-): Promise<HotelRoom> => {
-  const response = await api.post<HotelRoom>(
+): Promise<UpdateRoomStatusResponse> => {
+  const response = await api.post<UpdateRoomStatusResponse>(
     `/admin/rooms/${id}/status`,
     input,
   );
