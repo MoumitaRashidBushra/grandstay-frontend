@@ -31,6 +31,7 @@ import {
 } from "../../services/roomCatalogService";
 
 const roomStatuses = ["OCCUPIED", "AVAILABLE", "MAINTENANCE", "RETIRED"];
+const roomsPerPage = 20;
 
 const roomSummaryCards: {
   label: string;
@@ -70,6 +71,7 @@ function RoomsPage() {
   const [dialog, setDialog] = useState<DialogState>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [page, setPage] = useState(1);
 
   const roomsQuery = useQuery({
     queryKey: ["admin-rooms"],
@@ -173,10 +175,16 @@ function RoomsPage() {
     return matchesSearch && matchesStatus && matchesCategory;
   });
 
+  const pageCount = Math.max(1, Math.ceil(filteredRooms.length / roomsPerPage));
+  const currentPage = Math.min(page, pageCount);
+  const pageStart = (currentPage - 1) * roomsPerPage;
+  const visibleRooms = filteredRooms.slice(pageStart, pageStart + roomsPerPage);
+
   const clearFilters = () => {
     setSearch("");
     setStatus("");
     setCategory("");
+    setPage(1);
   };
 
   const removeRoom = async (room: HotelRoom) => {
@@ -352,7 +360,10 @@ function RoomsPage() {
                 id="room-search"
                 type="text"
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setPage(1);
+                }}
                 placeholder="Search by room number..."
                 className="w-full rounded-xl border border-slate-200 py-3 pr-4 pl-10 text-sm outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
               />
@@ -370,7 +381,10 @@ function RoomsPage() {
             <select
               id="room-status"
               value={status}
-              onChange={(event) => setStatus(event.target.value)}
+              onChange={(event) => {
+                setStatus(event.target.value);
+                setPage(1);
+              }}
               className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
             >
               <option value="">All Statuses</option>
@@ -394,7 +408,10 @@ function RoomsPage() {
             <select
               id="room-category"
               value={category}
-              onChange={(event) => setCategory(event.target.value)}
+              onChange={(event) => {
+                setCategory(event.target.value);
+                setPage(1);
+              }}
               className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
             >
               <option value="">All Categories</option>
@@ -457,7 +474,7 @@ function RoomsPage() {
                   </td>
                 </tr>
               ) : (
-                filteredRooms.map((room) => (
+                visibleRooms.map((room) => (
                   <tr key={room.id} className="border-t border-slate-100">
                     <td className="px-5 py-4">
                       <p className="font-medium text-slate-800">
@@ -529,10 +546,53 @@ function RoomsPage() {
         </div>
 
         {roomsQuery.data ? (
-          <div className="border-t border-slate-100 px-5 py-3">
+          <div className="flex flex-col gap-3 border-t border-slate-100 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs text-slate-400">
-              Showing {filteredRooms.length} of {rooms.length} rooms
+              {filteredRooms.length === 0
+                ? "Showing 0 rooms"
+                : `Showing ${pageStart + 1}–${pageStart + visibleRooms.length} of ${filteredRooms.length} rooms`}
             </p>
+
+            {pageCount > 1 ? (
+              <nav aria-label="Room pages" className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setPage(currentPage - 1)}
+                  disabled={currentPage === 1}
+                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Previous
+                </button>
+
+                {Array.from({ length: pageCount }, (_, index) => index + 1).map(
+                  (number) => (
+                    <button
+                      key={number}
+                      type="button"
+                      aria-label={`Page ${number}`}
+                      aria-current={number === currentPage ? "page" : undefined}
+                      onClick={() => setPage(number)}
+                      className={
+                        number === currentPage
+                          ? "rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-medium text-white"
+                          : "rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      }
+                    >
+                      {number}
+                    </button>
+                  ),
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setPage(currentPage + 1)}
+                  disabled={currentPage === pageCount}
+                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Next
+                </button>
+              </nav>
+            ) : null}
           </div>
         ) : null}
       </section>

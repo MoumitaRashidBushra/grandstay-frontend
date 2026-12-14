@@ -261,4 +261,29 @@ describe("RoomsPage", () => {
       expect(deleteRoom).toHaveBeenCalledWith(11);
     });
   });
+
+  it("pages the inventory from 1 to 20", async () => {
+    const user = userEvent.setup();
+    jest.mocked(listRooms).mockResolvedValue(
+      Array.from({ length: 21 }, (_, index) => ({
+        ...rooms[1],
+        id: index + 1,
+        number: String(100 + index),
+        bookingCount: 0,
+        occupied: false,
+      })),
+    );
+    renderPage();
+
+    expect(await screen.findByText("100")).toBeInTheDocument();
+    expect(screen.getByText("119")).toBeInTheDocument();
+    expect(screen.queryByText("120")).not.toBeInTheDocument();
+    expect(screen.getByText("Showing 1–20 of 21 rooms")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Page 2" }));
+
+    expect(screen.getByText("120")).toBeInTheDocument();
+    expect(screen.queryByText("100")).not.toBeInTheDocument();
+    expect(screen.getByText("Showing 21–21 of 21 rooms")).toBeInTheDocument();
+  });
 });
