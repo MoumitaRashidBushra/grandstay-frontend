@@ -187,14 +187,53 @@ describe("CategoriesPage", () => {
     });
   });
 
-  it("deletes an unused category and keeps one that has a booked room", async () => {
+  it("deletes a category with no rooms and keeps one that still has a room", async () => {
     const user = userEvent.setup();
+    jest.mocked(listCategories).mockResolvedValue([
+      ...categories,
+      {
+        id: 3,
+        name: "Family",
+        nightlyPrice: "5500.00",
+        capacity: 4,
+        description: "A family room.",
+        facilities: [],
+        updatedAt: "2026-12-01T00:00:00.000Z",
+      },
+    ]);
+    jest.mocked(listRooms).mockResolvedValue([
+      ...rooms,
+      {
+        id: 12,
+        number: "301",
+        categoryId: 3,
+        floor: 3,
+        status: "AVAILABLE",
+        statusNote: null,
+        bookingCount: 0,
+        occupied: false,
+        category: {
+          id: 3,
+          name: "Family",
+          nightlyPrice: "5500.00",
+          capacity: 4,
+        },
+      },
+    ]);
     renderPage();
 
     const deleteDeluxe = await screen.findAllByRole("button", {
       name: "Delete Deluxe",
     });
     expect(deleteDeluxe[0]).toBeEnabled();
+    const deleteFamily = screen.getAllByRole("button", {
+      name: "Delete Family",
+    })[0];
+    expect(deleteFamily).toBeDisabled();
+    expect(deleteFamily).toHaveAttribute(
+      "title",
+      "This category has rooms, so it cannot be deleted.",
+    );
     expect(
       screen.getAllByRole("button", { name: "Delete Standard" })[0],
     ).toBeDisabled();

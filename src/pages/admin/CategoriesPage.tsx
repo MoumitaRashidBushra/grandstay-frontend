@@ -160,7 +160,7 @@ function CategoriesPage() {
   };
 
   const removeCategory = async (category: RoomCategory) => {
-    if (categoryHasBookedRoom(rooms, category.id) !== false) {
+    if (categoryHasRooms(rooms, category.id) !== false) {
       return;
     }
 
@@ -415,12 +415,10 @@ function CategoriesPage() {
                       </button>
                       <DeleteCategoryButton
                         category={category}
-                        locked={
-                          categoryHasBookedRoom(rooms, category.id) !== false
-                        }
+                        locked={categoryHasRooms(rooms, category.id) !== false}
                         title={
-                          categoryHasBookedRoom(rooms, category.id)
-                            ? "This category has a booked room, so it cannot be deleted."
+                          categoryHasRooms(rooms, category.id)
+                            ? "This category has rooms, so it cannot be deleted."
                             : undefined
                         }
                         pending={deletingId === category.id}
@@ -570,12 +568,11 @@ function CategoriesPage() {
                           <DeleteCategoryButton
                             category={category}
                             locked={
-                              categoryHasBookedRoom(rooms, category.id) !==
-                              false
+                              categoryHasRooms(rooms, category.id) !== false
                             }
                             title={
-                              categoryHasBookedRoom(rooms, category.id)
-                                ? "This category has a booked room, so it cannot be deleted."
+                              categoryHasRooms(rooms, category.id)
+                                ? "This category has rooms, so it cannot be deleted."
                                 : undefined
                             }
                             pending={deletingId === category.id}
@@ -642,7 +639,7 @@ function CategoriesPage() {
   );
 }
 
-function categoryHasBookedRoom(
+function categoryHasRooms(
   rooms: HotelRoom[] | undefined,
   categoryId: number,
 ): boolean | null {
@@ -650,9 +647,7 @@ function categoryHasBookedRoom(
     return null;
   }
 
-  return rooms.some(
-    (room) => room.categoryId === categoryId && room.bookingCount > 0,
-  );
+  return rooms.some((room) => room.categoryId === categoryId);
 }
 
 function DeleteCategoryButton({
