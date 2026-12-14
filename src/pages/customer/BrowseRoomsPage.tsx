@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowRight,
@@ -14,6 +15,12 @@ import {
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
+import {
+  availabilityErrorMessage,
+  searchAvailability,
+  type AvailableCategory,
+} from "../../services/availabilityService";
+import { formatTaka } from "../../services/roomCatalogService";
 import {
   getNextDateInputValue,
   getTodayDateInputValue,
@@ -94,18 +101,53 @@ function BrowseRoomsPage() {
   const [checkOut, setCheckOut] = useState(initialCheckOut);
   const [guests, setGuests] = useState(initialGuests);
   const [selectedCategory, setSelectedCategory] = useState("ALL");
-  const [searchSubmitted, setSearchSubmitted] = useState(false);
   const [searchError, setSearchError] = useState("");
 
-  // Show only categories that match both the selected filter and guest capacity.
-  const filteredCategories = roomCategories.filter((room) => {
-    const matchesCategory =
-      selectedCategory === "ALL" || room.code === selectedCategory;
+  const urlCheckIn = searchParams.get("checkIn") ?? "";
+  const urlCheckOut = searchParams.get("checkOut") ?? "";
+  const urlGuests = searchParams.get("guests") ?? "";
+  const searchReady =
+    isValidDateInputValue(urlCheckIn) &&
+    urlCheckIn >= today &&
+    isValidDateInputValue(urlCheckOut) &&
+    urlCheckOut > urlCheckIn &&
+    ["1", "2", "3", "4"].includes(urlGuests);
 
-    const matchesCapacity = room.capacity >= Number(guests);
-
-    return matchesCategory && matchesCapacity;
+  const availabilityQuery = useQuery({
+    queryKey: ["availability", urlCheckIn, urlCheckOut, urlGuests],
+    queryFn: () =>
+      searchAvailability({
+        checkIn: urlCheckIn,
+        checkOut: urlCheckOut,
+        guests: Number(urlGuests),
+      }),
+    enabled: searchReady,
   });
+
+  const clearResults = () => {
+    if (searchParams.toString() !== "") {
+      setSearchParams({}, { replace: true });
+    }
+  };
+
+  const liveCards = (availabilityQuery.data?.categories ?? []).map((category) =>
+    cardFromAvailability(category),
+  );
+  const catalogCards = roomCategories
+    .filter((room) => room.capacity >= Number(guests))
+    .map((room) => ({
+      key: room.code,
+      name: room.name,
+      code: room.code,
+      description: room.description,
+      capacity: room.capacity,
+      price: room.price,
+      features: room.features,
+      staySummary: undefined as string | undefined,
+    }));
+  const visibleCards = (searchReady ? liveCards : catalogCards).filter(
+    (room) => selectedCategory === "ALL" || room.code === selectedCategory,
+  );
 
   // Validate the booking dates before saving the search criteria.
   const handleSearch = (event: FormEvent<HTMLFormElement>) => {
@@ -113,26 +155,25 @@ function BrowseRoomsPage() {
 
     if (!checkIn || !checkOut) {
       setSearchError("Please select both check-in and check-out dates.");
-      setSearchSubmitted(false);
+      clearResults();
       return;
     }
 
     if (!isValidDateInputValue(checkIn) || checkIn < today) {
       setSearchError("Please select a valid check-in date.");
-      setSearchSubmitted(false);
+      clearResults();
       return;
     }
 
     if (!isValidDateInputValue(checkOut) || checkOut <= checkIn) {
       setSearchError("Check-out date must be after check-in date.");
-      setSearchSubmitted(false);
+      clearResults();
       return;
     }
 
     // Save the search criteria in the URL for navigation and page refresh.
     setSearchParams({ checkIn, checkOut, guests }, { replace: true });
     setSearchError("");
-    setSearchSubmitted(true);
   };
 
   return (
@@ -204,8 +245,8 @@ function BrowseRoomsPage() {
                       setCheckOut("");
                     }
 
-                    setSearchSubmitted(false);
                     setSearchError("");
+                    clearResults();
                   }}
                   className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-3 text-sm outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
                 />
@@ -236,8 +277,8 @@ function BrowseRoomsPage() {
                   required
                   onChange={(event) => {
                     setCheckOut(event.target.value);
-                    setSearchSubmitted(false);
                     setSearchError("");
+                    clearResults();
                   }}
                   className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-3 text-sm outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
                 />
@@ -265,8 +306,8 @@ function BrowseRoomsPage() {
                   value={guests}
                   onChange={(event) => {
                     setGuests(event.target.value);
-                    setSearchSubmitted(false);
                     setSearchError("");
+                    clearResults();
                   }}
                   className="w-full appearance-none rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-3 text-sm outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
                 >
@@ -301,15 +342,36 @@ function BrowseRoomsPage() {
           </p>
         )}
 
-        {searchSubmitted && (
+        {searchReady && availabilityQuery.isPending ? (
           <p
             role="status"
-            className="mt-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800"
+            className="mt-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
           >
-            Search criteria saved locally. Live room availability will appear
-            after the availability API is connected.
+            Checking which rooms are free for your whole stay...
           </p>
-        )}
+        ) : null}
+
+        {searchReady && availabilityQuery.isError ? (
+          <p
+            role="alert"
+            className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700"
+          >
+            {availabilityErrorMessage(
+              availabilityQuery.error,
+              "Could not search availability.",
+            )}
+          </p>
+        ) : null}
+
+        {searchReady && availabilityQuery.isSuccess ? (
+          <p
+            role="status"
+            className="mt-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+          >
+            Showing rooms free for every night of this stay. Maintenance and
+            retired rooms are not offered.
+          </p>
+        ) : null}
       </section>
 
       {/* Category Filter */}
@@ -350,11 +412,13 @@ function BrowseRoomsPage() {
         </div>
 
         {/* Room Cards */}
-        {filteredCategories.length > 0 ? (
+        {searchReady &&
+        (availabilityQuery.isPending ||
+          availabilityQuery.isError) ? null : visibleCards.length > 0 ? (
           <div className="grid gap-6 lg:grid-cols-3">
-            {filteredCategories.map((room) => (
+            {visibleCards.map((room) => (
               <div
-                key={room.code}
+                key={room.key}
                 className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-md"
               >
                 {/* Room Image Placeholder */}
@@ -430,23 +494,31 @@ function BrowseRoomsPage() {
                     </div>
                   </div>
 
-                  <div className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
-                    <CheckCircle2
-                      aria-hidden="true"
-                      size={14}
-                      className="mr-1 inline text-slate-400"
-                    />
-                    Availability requires a live search
-                  </div>
+                  {room.staySummary ? (
+                    <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-900">
+                      {room.staySummary}
+                    </p>
+                  ) : (
+                    <>
+                      <div className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
+                        <CheckCircle2
+                          aria-hidden="true"
+                          size={14}
+                          className="mr-1 inline text-slate-400"
+                        />
+                        Search your dates to see which rooms are free.
+                      </div>
 
-                  <button
-                    type="button"
-                    disabled
-                    className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-slate-200 px-4 py-3 text-sm font-semibold text-slate-500"
-                  >
-                    Availability coming soon
-                    <ArrowRight aria-hidden="true" size={16} />
-                  </button>
+                      <button
+                        type="button"
+                        disabled
+                        className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-slate-200 px-4 py-3 text-sm font-semibold text-slate-500"
+                      >
+                        Search to check availability
+                        <ArrowRight aria-hidden="true" size={16} />
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             ))}
@@ -464,9 +536,13 @@ function BrowseRoomsPage() {
             </h4>
 
             <p className="mt-2 text-sm text-slate-500">
-              {selectedCategory === "ALL"
-                ? `No room category can accommodate ${guests} guests.`
-                : `The selected ${roomCategories.find((room) => room.code === selectedCategory)?.name} category cannot accommodate ${guests} guests. Try another category.`}
+              {searchReady
+                ? selectedCategory === "ALL"
+                  ? "No rooms are free for every night of this stay."
+                  : `No ${selectedCategory} rooms are free for every night of this stay.`
+                : selectedCategory === "ALL"
+                  ? `No room category can accommodate ${guests} guests.`
+                  : `The selected ${roomCategories.find((room) => room.code === selectedCategory)?.name} category cannot accommodate ${guests} guests. Try another category.`}
             </p>
 
             <button
@@ -481,6 +557,31 @@ function BrowseRoomsPage() {
       </section>
     </main>
   );
+}
+
+const categoryCodes: Record<string, string> = {
+  Standard: "STD",
+  Deluxe: "DLX",
+  Suite: "STE",
+};
+
+function cardFromAvailability(category: AvailableCategory) {
+  const nightsLabel = category.nights === 1 ? "night" : "nights";
+
+  return {
+    key: String(category.id),
+    name: category.name,
+    code:
+      categoryCodes[category.name] ?? category.name.slice(0, 3).toUpperCase(),
+    description: category.description || "No description yet.",
+    capacity: category.capacity,
+    price: Number(category.nightlyPrice),
+    features: category.facilities.map((label) => ({
+      label,
+      icon: CheckCircle2,
+    })),
+    staySummary: `${formatTaka(category.nightlyPrice)} per night · ${category.nights} ${nightsLabel} · ${formatTaka(category.total)}`,
+  };
 }
 
 export default BrowseRoomsPage;

@@ -1,10 +1,32 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import App from "./App";
 import HeroSection from "./components/HeroSection";
 import { AuthProvider } from "./context/AuthContext";
 import BrowseRoomsPage from "./pages/customer/BrowseRoomsPage";
+
+jest.mock("./services/availabilityService", () => ({
+  searchAvailability: jest.fn().mockResolvedValue({
+    checkIn: "2099-05-01",
+    checkOut: "2099-05-03",
+    guests: 3,
+    nights: 2,
+    categories: [],
+  }),
+  availabilityErrorMessage: () => "Could not search availability.",
+}));
+
+function renderWithQuery(ui: ReactNode) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+
+  return render(
+    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
+  );
+}
 
 function CurrentUrl() {
   const location = useLocation();
@@ -89,7 +111,7 @@ describe("App", () => {
   });
 
   it("requires checkout to be at least one day after check-in when browsing rooms", () => {
-    render(
+    renderWithQuery(
       <MemoryRouter>
         <BrowseRoomsPage />
       </MemoryRouter>,
@@ -107,7 +129,7 @@ describe("App", () => {
   });
 
   it("restores and updates public room-search criteria in the URL", () => {
-    render(
+    renderWithQuery(
       <MemoryRouter
         initialEntries={[
           "/rooms?checkIn=2099-05-01&checkOut=2099-05-03&guests=3",
