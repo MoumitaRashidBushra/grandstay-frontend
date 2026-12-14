@@ -262,6 +262,30 @@ describe("RoomsPage", () => {
     });
   });
 
+  it("keeps an available room that has any booking", async () => {
+    jest.mocked(listRooms).mockResolvedValue([
+      {
+        ...rooms[1],
+        id: 12,
+        number: "103",
+        status: "AVAILABLE",
+        bookingCount: 4,
+        occupied: false,
+      },
+    ]);
+    renderPage();
+
+    const remove = await screen.findByRole("button", {
+      name: "Delete room 103",
+    });
+    expect(remove).toBeDisabled();
+    expect(remove).toHaveAttribute(
+      "title",
+      "This room has bookings, so it cannot be deleted. Retire it instead.",
+    );
+    expect(deleteRoom).not.toHaveBeenCalled();
+  });
+
   it("pages the inventory from 1 to 20", async () => {
     const user = userEvent.setup();
     jest.mocked(listRooms).mockResolvedValue(

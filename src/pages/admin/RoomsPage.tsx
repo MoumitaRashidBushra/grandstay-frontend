@@ -188,13 +188,13 @@ function RoomsPage() {
   };
 
   const removeRoom = async (room: HotelRoom) => {
-    if (room.bookingCount > 0) {
+    if (!canDeleteRoom(room)) {
       return;
     }
 
     const result = await Swal.fire({
-      title: `Delete room ${room.number}?`,
-      text: `This removes room ${room.number} from the inventory.`,
+      title: "Are you sure?",
+      text: `Delete room ${room.number}?`,
       icon: "warning",
       showCancelButton: true,
       confirmButtonText: "Confirm",
@@ -524,13 +524,9 @@ function RoomsPage() {
                           type="button"
                           aria-label={`Delete room ${room.number}`}
                           disabled={
-                            room.bookingCount > 0 || deletingId === room.id
+                            !canDeleteRoom(room) || deletingId === room.id
                           }
-                          title={
-                            room.bookingCount > 0
-                              ? "This room is booked, so it cannot be deleted."
-                              : undefined
-                          }
+                          title={deleteRoomTitle(room)}
                           onClick={() => void removeRoom(room)}
                           className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
                         >
@@ -675,6 +671,18 @@ function escapeHtml(value: string): string {
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
+}
+
+function canDeleteRoom(room: HotelRoom): boolean {
+  return room.bookingCount === 0;
+}
+
+function deleteRoomTitle(room: HotelRoom): string | undefined {
+  if (canDeleteRoom(room)) {
+    return undefined;
+  }
+
+  return "This room has bookings, so it cannot be deleted. Retire it instead.";
 }
 
 function statusBadgeClass(status: RoomStatus): string {

@@ -164,15 +164,9 @@ function CategoriesPage() {
       return;
     }
 
-    const assigned = assignedRoomCount(rooms, category.id);
-    const detail =
-      assigned !== null && assigned > 0
-        ? `This removes ${category.name} and its ${assigned} unbooked room${assigned === 1 ? "" : "s"}.`
-        : `This removes ${category.name}.`;
-
     const result = await Swal.fire({
-      title: `Delete ${category.name}?`,
-      text: detail,
+      title: "Are you sure?",
+      text: `Delete ${category.name}?`,
       icon: "warning",
       showCancelButton: true,
       confirmButtonText: "Confirm",
@@ -659,17 +653,6 @@ function categoryHasBookedRoom(
   return rooms.some(
     (room) => room.categoryId === categoryId && room.bookingCount > 0,
   );
-}
-
-function assignedRoomCount(
-  rooms: HotelRoom[] | undefined,
-  categoryId: number,
-): number | null {
-  if (!rooms) {
-    return null;
-  }
-
-  return rooms.filter((room) => room.categoryId === categoryId).length;
 }
 
 function DeleteCategoryButton({
