@@ -85,7 +85,8 @@ jobs:
 
       # Accounts created by backend prisma/seed.js
       ADMIN_EMAIL: admin@grandstay.example
-      ADMIN_PASSWORD: Password@123
+      # Intentionally wrong, so the admin login smoke test fails this PR.
+      ADMIN_PASSWORD: Password@123-wrong
 
       RECEPTIONIST_EMAIL: reception1@grandstay.example
       RECEPTIONIST_PASSWORD: Password@123
