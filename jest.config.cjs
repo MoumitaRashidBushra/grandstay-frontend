@@ -1,4 +1,6 @@
 /** @type {import('jest').Config} */
+// Unit tests run through scripts/jest.cjs. Babel emits CommonJS, so this
+// config does not use Jest's ESM loader.
 module.exports = {
   testEnvironment: "jsdom",
   roots: ["<rootDir>/src"],
