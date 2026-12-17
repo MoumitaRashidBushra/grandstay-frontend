@@ -1,15 +1,15 @@
 // npm links the Jest package's own bin. Point the local `jest` command at
 // scripts/jest.cjs after every install so `npx jest` and `npm test` share it.
 
-const { writeFileSync } = require('node:fs');
-const path = require('node:path');
+const { writeFileSync } = require("node:fs");
+const path = require("node:path");
 
-const binDir = path.resolve(__dirname, '../node_modules/.bin');
-const shTarget = '../../scripts/jest.cjs';
-const winTarget = '..\\..\\scripts\\jest.cjs';
+const binDir = path.resolve(__dirname, "../node_modules/.bin");
+const shTarget = "../../scripts/jest.cjs";
+const winTarget = "..\\..\\scripts\\jest.cjs";
 
 writeFileSync(
-  path.join(binDir, 'jest'),
+  path.join(binDir, "jest"),
   `#!/bin/sh
 basedir=$(dirname "$(echo "$0" | sed -e 's,\\\\,/,g')")
 
@@ -31,7 +31,7 @@ fi
 );
 
 writeFileSync(
-  path.join(binDir, 'jest.cmd'),
+  path.join(binDir, "jest.cmd"),
   `@ECHO off
 GOTO start
 :find_dp0
@@ -53,7 +53,7 @@ endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\${wi
 );
 
 writeFileSync(
-  path.join(binDir, 'jest.ps1'),
+  path.join(binDir, "jest.ps1"),
   `#!/usr/bin/env pwsh
 $basedir=Split-Path $MyInvocation.MyCommand.Definition -Parent
 
