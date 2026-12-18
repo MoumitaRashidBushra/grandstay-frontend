@@ -11,8 +11,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "preview": "vite preview",
-    "test": "jest --coverage",
-    "test:watch": "jest --watch"
+    "postinstall": "node scripts/link-jest-bin.cjs",
+    "test": "node scripts/jest.cjs --coverage",
+    "test:watch": "node scripts/jest.cjs --watch"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.6",
