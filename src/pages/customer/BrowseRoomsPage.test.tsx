@@ -35,8 +35,12 @@ describe("BrowseRoomsPage", () => {
   it("keeps search results hidden until Search Rooms is clicked", () => {
     renderPage();
 
-    expect(screen.queryByRole("heading", { name: "Standard Room" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Our Room Categories" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Standard Room" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Our Room Categories" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByLabelText("Guests").tagName).toBe("SELECT");
     expect(screen.getAllByRole("option")).toHaveLength(4);
     expect(searchAvailability).not.toHaveBeenCalled();
@@ -54,14 +58,26 @@ describe("BrowseRoomsPage", () => {
     });
 
     renderPage();
-    fireEvent.change(screen.getByLabelText("Check-in"), { target: { value: checkIn } });
-    fireEvent.change(screen.getByLabelText("Check-out"), { target: { value: checkOut } });
-    fireEvent.change(screen.getByLabelText("Guests"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Check-in"), {
+      target: { value: checkIn },
+    });
+    fireEvent.change(screen.getByLabelText("Check-out"), {
+      target: { value: checkOut },
+    });
+    fireEvent.change(screen.getByLabelText("Guests"), {
+      target: { value: "2" },
+    });
 
     expect(searchAvailability).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: /search rooms/i }));
 
-    await waitFor(() => expect(searchAvailability).toHaveBeenCalledWith({ checkIn, checkOut, guests: 2 }));
+    await waitFor(() =>
+      expect(searchAvailability).toHaveBeenCalledWith({
+        checkIn,
+        checkOut,
+        guests: 2,
+      }),
+    );
   });
 
   it("shows only categories the search returns, including the stay total", async () => {
@@ -90,9 +106,15 @@ describe("BrowseRoomsPage", () => {
     });
 
     renderPage();
-    fireEvent.change(screen.getByLabelText("Check-in"), { target: { value: checkIn } });
-    fireEvent.change(screen.getByLabelText("Check-out"), { target: { value: checkOut } });
-    fireEvent.change(screen.getByLabelText("Guests"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Check-in"), {
+      target: { value: checkIn },
+    });
+    fireEvent.change(screen.getByLabelText("Check-out"), {
+      target: { value: checkOut },
+    });
+    fireEvent.change(screen.getByLabelText("Guests"), {
+      target: { value: "2" },
+    });
     fireEvent.click(screen.getByRole("button", { name: /search rooms/i }));
 
     expect(
@@ -122,13 +144,20 @@ describe("BrowseRoomsPage", () => {
     renderPage();
     const checkIn = getNextDateInputValue(getTodayDateInputValue());
     let checkOut = checkIn;
-    for (let day = 0; day < 31; day += 1) checkOut = getNextDateInputValue(checkOut);
+    for (let day = 0; day < 31; day += 1)
+      checkOut = getNextDateInputValue(checkOut);
 
-    fireEvent.change(screen.getByLabelText("Check-in"), { target: { value: checkIn } });
-    fireEvent.change(screen.getByLabelText("Check-out"), { target: { value: checkOut } });
+    fireEvent.change(screen.getByLabelText("Check-in"), {
+      target: { value: checkIn },
+    });
+    fireEvent.change(screen.getByLabelText("Check-out"), {
+      target: { value: checkOut },
+    });
     fireEvent.click(screen.getByRole("button", { name: /search rooms/i }));
 
-    expect(screen.getByRole("dialog")).toHaveTextContent("A stay can be at most 30 nights.");
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "A stay can be at most 30 nights.",
+    );
     expect(searchAvailability).not.toHaveBeenCalled();
   });
 
@@ -144,14 +173,20 @@ describe("BrowseRoomsPage", () => {
     });
 
     renderPage();
-    fireEvent.change(screen.getByLabelText("Check-in"), { target: { value: checkIn } });
-    fireEvent.change(screen.getByLabelText("Check-out"), { target: { value: checkOut } });
-    fireEvent.change(screen.getByLabelText("Guests"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Check-in"), {
+      target: { value: checkIn },
+    });
+    fireEvent.change(screen.getByLabelText("Check-out"), {
+      target: { value: checkOut },
+    });
+    fireEvent.change(screen.getByLabelText("Guests"), {
+      target: { value: "2" },
+    });
     fireEvent.click(screen.getByRole("button", { name: /search rooms/i }));
 
-    expect(
-      await screen.findByRole("dialog"),
-    ).toHaveTextContent("No Rooms Available");
+    expect(await screen.findByRole("dialog")).toHaveTextContent(
+      "No Rooms Available",
+    );
     expect(screen.getByRole("dialog")).toHaveTextContent(
       "no rooms are available for the selected dates",
     );
@@ -182,7 +217,9 @@ describe("BrowseRoomsPage", () => {
 
     renderPage(`/rooms?checkIn=${checkIn}&checkOut=${checkOut}&guests=2`);
 
-    expect(await screen.findByRole("heading", { name: "Suite Room" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Suite Room" }),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText("Check-in")).toHaveValue(checkIn);
     expect(screen.getByLabelText("Check-out")).toHaveValue(checkOut);
     expect(screen.getByLabelText("Guests")).toHaveValue("2");
@@ -193,9 +230,13 @@ describe("BrowseRoomsPage", () => {
     renderPage();
     const pastDate = "2020-01-01";
 
-    fireEvent.change(screen.getByLabelText("Check-in"), { target: { value: pastDate } });
+    fireEvent.change(screen.getByLabelText("Check-in"), {
+      target: { value: pastDate },
+    });
 
-    expect(screen.getByRole("dialog")).toHaveTextContent("Check-in must be today or later");
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "Check-in must be today or later",
+    );
     expect(searchAvailability).not.toHaveBeenCalled();
   });
 
@@ -203,11 +244,16 @@ describe("BrowseRoomsPage", () => {
     renderPage();
     const checkIn = getNextDateInputValue(getTodayDateInputValue());
 
-    fireEvent.change(screen.getByLabelText("Check-in"), { target: { value: checkIn } });
-    fireEvent.change(screen.getByLabelText("Check-out"), { target: { value: checkIn } });
+    fireEvent.change(screen.getByLabelText("Check-in"), {
+      target: { value: checkIn },
+    });
+    fireEvent.change(screen.getByLabelText("Check-out"), {
+      target: { value: checkIn },
+    });
 
-    expect(screen.getByRole("dialog")).toHaveTextContent("Check-out must be after check-in");
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "Check-out must be after check-in",
+    );
     expect(searchAvailability).not.toHaveBeenCalled();
   });
-
 });

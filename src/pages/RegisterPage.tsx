@@ -232,9 +232,13 @@ function RegisterPage() {
             label="Email"
             type="email"
             value={email}
-            onChange={setEmail}
+            onChange={(value) => {
+              setEmail(value);
+              clearFieldError("email");
+            }}
             placeholder="you@example.com"
             autoComplete="email"
+            error={fieldErrors.email}
           />
           <div>
             <label
@@ -299,7 +303,7 @@ function RegisterPage() {
             type="password"
             value={password}
             onChange={setPassword}
-            placeholder="Minimum 8 characters, with a letter and number"
+            placeholder="e.g. yourpassword1234"
             autoComplete="new-password"
             pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,64}"
             minLength={8}

@@ -37,23 +37,23 @@ describe("RegisterPage", () => {
   });
 
   it("marks fields as required and applies the correct input lengths", () => {
-  render(
-    <MemoryRouter>
-      <RegisterPage />
-    </MemoryRouter>,
-  );
+    render(
+      <MemoryRouter>
+        <RegisterPage />
+      </MemoryRouter>,
+    );
 
-  const fullName = screen.getByLabelText(/Full name/);
-  const mobile = screen.getByLabelText(/Mobile/);
+    const fullName = screen.getByLabelText(/Full name/);
+    const mobile = screen.getByLabelText(/Mobile/);
 
-  expect(fullName).toBeRequired();
-  expect(fullName).toHaveAttribute("minlength", "3");
-  expect(fullName).toHaveAttribute("maxlength", "120");
+    expect(fullName).toBeRequired();
+    expect(fullName).toHaveAttribute("minlength", "3");
+    expect(fullName).toHaveAttribute("maxlength", "120");
 
-  expect(mobile).toBeRequired();
-  expect(mobile).toHaveAttribute("minlength", "10");
-  expect(mobile).toHaveAttribute("maxlength", "10");
-});
+    expect(mobile).toBeRequired();
+    expect(mobile).toHaveAttribute("minlength", "10");
+    expect(mobile).toHaveAttribute("maxlength", "10");
+  });
 
   it("creates the account and continues to login with the email prefilled", async () => {
     jest.mocked(api.post).mockResolvedValue({ data: {} });
@@ -147,7 +147,6 @@ describe("RegisterPage", () => {
     );
   });
 
-  
   it("keeps the background fixed and mobile inputs at 16px", () => {
     render(
       <MemoryRouter>

@@ -9,7 +9,7 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   availabilityErrorMessage,
@@ -79,6 +79,8 @@ function BrowseRoomsPage() {
     message: string;
   } | null>(null);
 
+  const [noRoomsDialogDismissed, setNoRoomsDialogDismissed] = useState(false);
+
   const urlCheckIn = searchParams.get("checkIn") ?? "";
   const urlCheckOut = searchParams.get("checkOut") ?? "";
   const urlGuests = searchParams.get("guests") ?? "";
@@ -101,20 +103,20 @@ function BrowseRoomsPage() {
     enabled: searchReady,
   });
 
-  // Notify guests when the selected stay has no available room categories.
-  useEffect(() => {
-    if (
-      searchReady &&
-      availabilityQuery.isSuccess &&
-      availabilityQuery.data.categories.length === 0
-    ) {
-      setDialog({
-        title: "No Rooms Available",
-        message:
-          "Sorry, no rooms are available for the selected dates and number of guests. Please try different dates or guest count.",
-      });
-    }
-  }, [searchReady, availabilityQuery.isSuccess, availabilityQuery.data]);
+  const noRoomsAvailable =
+    searchReady &&
+    availabilityQuery.isSuccess &&
+    availabilityQuery.data.categories.length === 0;
+
+  const activeDialog =
+    dialog ??
+    (noRoomsAvailable && !noRoomsDialogDismissed
+      ? {
+          title: "No Rooms Available",
+          message:
+            "Sorry, no rooms are available for the selected dates and number of guests. Please try different dates or guest count.",
+        }
+      : null);
 
   const clearResults = () => {
     setHasSearched(false);
@@ -132,6 +134,7 @@ function BrowseRoomsPage() {
 
   // Validate the booking dates before saving the search criteria.
   const handleSearch = (event: FormEvent<HTMLFormElement>) => {
+    setNoRoomsDialogDismissed(false);
     event.preventDefault();
 
     if (!checkIn || !checkOut) {
@@ -604,7 +607,7 @@ function BrowseRoomsPage() {
         </section>
       )}
 
-      {dialog && (
+      {activeDialog && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm"
           role="presentation"
@@ -625,14 +628,19 @@ function BrowseRoomsPage() {
               id="search-dialog-title"
               className="mt-4 text-center text-xl font-semibold text-slate-900"
             >
-              {dialog.title}
+              {activeDialog.title}
             </h3>
             <p className="mt-2 text-center text-sm leading-6 text-slate-600">
-              {dialog.message}
+              {activeDialog.message}
             </p>
             <button
               type="button"
-              onClick={() => setDialog(null)}
+              onClick={() => {
+                setDialog(null);
+                if (noRoomsAvailable) {
+                  setNoRoomsDialogDismissed(true);
+                }
+              }}
               className="mt-6 w-full rounded-xl bg-emerald-950 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-900"
             >
               Got it
