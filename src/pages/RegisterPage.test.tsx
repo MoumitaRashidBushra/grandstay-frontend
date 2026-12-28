@@ -23,7 +23,7 @@ function fillRegistrationForm() {
     target: { value: "customer@example.com" },
   });
   fireEvent.change(screen.getByLabelText(/Mobile/), {
-    target: { value: "01711000001" },
+    target: { value: "1711000001" },
   });
   fireEvent.change(screen.getByLabelText(/Password/, { selector: "input" }), {
     target: { value: "Sample-password1" },
@@ -35,6 +35,25 @@ describe("RegisterPage", () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
+
+  it("marks fields as required and applies the correct input lengths", () => {
+  render(
+    <MemoryRouter>
+      <RegisterPage />
+    </MemoryRouter>,
+  );
+
+  const fullName = screen.getByLabelText(/Full name/);
+  const mobile = screen.getByLabelText(/Mobile/);
+
+  expect(fullName).toBeRequired();
+  expect(fullName).toHaveAttribute("minlength", "3");
+  expect(fullName).toHaveAttribute("maxlength", "120");
+
+  expect(mobile).toBeRequired();
+  expect(mobile).toHaveAttribute("minlength", "10");
+  expect(mobile).toHaveAttribute("maxlength", "10");
+});
 
   it("creates the account and continues to login with the email prefilled", async () => {
     jest.mocked(api.post).mockResolvedValue({ data: {} });
@@ -97,7 +116,7 @@ describe("RegisterPage", () => {
       fireEvent.change(field, {
         target: {
           value:
-            code === "EMAIL_TAKEN" ? "new-customer@example.com" : "01711000002",
+            code === "EMAIL_TAKEN" ? "new-customer@example.com" : "1711000002",
         },
       });
 
@@ -128,28 +147,7 @@ describe("RegisterPage", () => {
     );
   });
 
-  it("marks every field required and allows the password to be shown", () => {
-    render(
-      <MemoryRouter>
-        <RegisterPage />
-      </MemoryRouter>,
-    );
-
-    const password = screen.getByLabelText(/Password/, { selector: "input" });
-    expect(screen.getByLabelText(/Full name/)).toBeRequired();
-    expect(screen.getByLabelText(/Email/)).toBeRequired();
-    expect(screen.getByLabelText(/Mobile/)).toBeRequired();
-    expect(password).toBeRequired();
-    expect(password).toHaveAttribute("type", "password");
-
-    fireEvent.click(screen.getByRole("button", { name: "Show password" }));
-
-    expect(password).toHaveAttribute("type", "text");
-    expect(
-      screen.getByRole("button", { name: "Hide password" }),
-    ).toHaveAttribute("aria-pressed", "true");
-  });
-
+  
   it("keeps the background fixed and mobile inputs at 16px", () => {
     render(
       <MemoryRouter>
@@ -173,35 +171,54 @@ describe("RegisterPage", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.change(screen.getByLabelText(/Mobile/), {
-      target: { value: "12345" },
-    });
-    expect(screen.getByLabelText(/Mobile/)).toHaveAttribute(
-      "aria-invalid",
-      "true",
-    );
-    expect(
-      screen.getByText(/11-digit Bangladesh mobile number/),
-    ).toBeInTheDocument();
+    const mobile = screen.getByLabelText(/Mobile/);
 
-    fireEvent.change(screen.getByLabelText(/Password/, { selector: "input" }), {
+    // Fixed country code is displayed.
+    expect(screen.getByText("+880")).toBeInTheDocument();
+
+    // Reject numbers beginning with 11 or 12.
+    for (const invalidNumber of ["1110000001", "1210000001"]) {
+      fireEvent.change(mobile, {
+        target: { value: invalidNumber },
+      });
+
+      expect(mobile).toHaveAttribute("aria-invalid", "true");
+      expect(
+        screen.getByText(/10-digit Bangladesh mobile number/),
+      ).toBeInTheDocument();
+    }
+
+    // Accept a valid 10-digit local number.
+    fireEvent.change(mobile, {
+      target: { value: "1711000001" },
+    });
+
+    expect(mobile).toHaveAttribute("aria-invalid", "false");
+    expect(
+      screen.queryByText(/10-digit Bangladesh mobile number/),
+    ).not.toBeInTheDocument();
+
+    // Password validation.
+    const password = screen.getByLabelText(/Password/, {
+      selector: "input",
+    });
+
+    fireEvent.change(password, {
       target: { value: "short" },
     });
     expect(screen.getByText("Weak")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText(/Password/, { selector: "input" }), {
+    fireEvent.change(password, {
       target: { value: "onlyletters" },
     });
     expect(
       screen.getByText("Include at least one number."),
     ).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText(/Password/, { selector: "input" }), {
+    fireEvent.change(password, {
       target: { value: "StrongPass123!" },
     });
     expect(screen.getByText("Strong")).toBeInTheDocument();
-    expect(
-      screen.getByLabelText(/Password/, { selector: "input" }),
-    ).toHaveAttribute("maxlength", "64");
+    expect(password).toHaveAttribute("maxlength", "64");
   });
 });

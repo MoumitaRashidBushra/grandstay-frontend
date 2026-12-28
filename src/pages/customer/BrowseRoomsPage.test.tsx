@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { searchAvailability } from "../../services/availabilityService";
 import {
@@ -32,16 +32,36 @@ describe("BrowseRoomsPage", () => {
     jest.clearAllMocks();
   });
 
-  it("shows the room types before a search", async () => {
+  it("keeps search results hidden until Search Rooms is clicked", () => {
     renderPage();
 
-    expect(
-      await screen.findByRole("heading", { name: "Standard Room" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "Deluxe Room" }),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Standard Room" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Our Room Categories" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Guests").tagName).toBe("SELECT");
+    expect(screen.getAllByRole("option")).toHaveLength(4);
     expect(searchAvailability).not.toHaveBeenCalled();
+  });
+
+  it("starts availability search only after valid criteria are submitted", async () => {
+    const checkIn = getNextDateInputValue(getTodayDateInputValue());
+    const checkOut = getNextDateInputValue(checkIn);
+    jest.mocked(searchAvailability).mockResolvedValue({
+      checkIn,
+      checkOut,
+      guests: 2,
+      nights: 1,
+      categories: [],
+    });
+
+    renderPage();
+    fireEvent.change(screen.getByLabelText("Check-in"), { target: { value: checkIn } });
+    fireEvent.change(screen.getByLabelText("Check-out"), { target: { value: checkOut } });
+    fireEvent.change(screen.getByLabelText("Guests"), { target: { value: "2" } });
+
+    expect(searchAvailability).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /search rooms/i }));
+
+    await waitFor(() => expect(searchAvailability).toHaveBeenCalledWith({ checkIn, checkOut, guests: 2 }));
   });
 
   it("shows only categories the search returns, including the stay total", async () => {
@@ -69,7 +89,11 @@ describe("BrowseRoomsPage", () => {
       ],
     });
 
-    renderPage(`/rooms?checkIn=${checkIn}&checkOut=${checkOut}&guests=2`);
+    renderPage();
+    fireEvent.change(screen.getByLabelText("Check-in"), { target: { value: checkIn } });
+    fireEvent.change(screen.getByLabelText("Check-out"), { target: { value: checkOut } });
+    fireEvent.change(screen.getByLabelText("Guests"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: /search rooms/i }));
 
     expect(
       await screen.findByRole("heading", { name: "Suite Room" }),
@@ -93,4 +117,97 @@ describe("BrowseRoomsPage", () => {
       });
     });
   });
+
+  it("shows a popup when the stay exceeds 30 nights", () => {
+    renderPage();
+    const checkIn = getNextDateInputValue(getTodayDateInputValue());
+    let checkOut = checkIn;
+    for (let day = 0; day < 31; day += 1) checkOut = getNextDateInputValue(checkOut);
+
+    fireEvent.change(screen.getByLabelText("Check-in"), { target: { value: checkIn } });
+    fireEvent.change(screen.getByLabelText("Check-out"), { target: { value: checkOut } });
+    fireEvent.click(screen.getByRole("button", { name: /search rooms/i }));
+
+    expect(screen.getByRole("dialog")).toHaveTextContent("A stay can be at most 30 nights.");
+    expect(searchAvailability).not.toHaveBeenCalled();
+  });
+
+  it("shows a friendly empty state when the API returns no available categories", async () => {
+    const checkIn = getNextDateInputValue(getTodayDateInputValue());
+    const checkOut = getNextDateInputValue(checkIn);
+    jest.mocked(searchAvailability).mockResolvedValue({
+      checkIn,
+      checkOut,
+      guests: 2,
+      nights: 1,
+      categories: [],
+    });
+
+    renderPage();
+    fireEvent.change(screen.getByLabelText("Check-in"), { target: { value: checkIn } });
+    fireEvent.change(screen.getByLabelText("Check-out"), { target: { value: checkOut } });
+    fireEvent.change(screen.getByLabelText("Guests"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: /search rooms/i }));
+
+    expect(
+      await screen.findByRole("dialog"),
+    ).toHaveTextContent("No Rooms Available");
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "no rooms are available for the selected dates",
+    );
+  });
+
+  it("restores the submitted search when returning from room details", async () => {
+    const checkIn = getNextDateInputValue(getTodayDateInputValue());
+    const checkOut = getNextDateInputValue(checkIn);
+    jest.mocked(searchAvailability).mockResolvedValue({
+      checkIn,
+      checkOut,
+      guests: 2,
+      nights: 1,
+      categories: [
+        {
+          id: 3,
+          name: "Suite",
+          nightlyPrice: "7000.00",
+          capacity: 4,
+          description: "A spacious room.",
+          facilities: ["Wi-Fi"],
+          nights: 1,
+          total: "7000.00",
+          freeRooms: 1,
+        },
+      ],
+    });
+
+    renderPage(`/rooms?checkIn=${checkIn}&checkOut=${checkOut}&guests=2`);
+
+    expect(await screen.findByRole("heading", { name: "Suite Room" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Check-in")).toHaveValue(checkIn);
+    expect(screen.getByLabelText("Check-out")).toHaveValue(checkOut);
+    expect(screen.getByLabelText("Guests")).toHaveValue("2");
+    await waitFor(() => expect(searchAvailability).toHaveBeenCalledTimes(1));
+  });
+
+  it("shows the backend check-in validation in a popup for a past date", () => {
+    renderPage();
+    const pastDate = "2020-01-01";
+
+    fireEvent.change(screen.getByLabelText("Check-in"), { target: { value: pastDate } });
+
+    expect(screen.getByRole("dialog")).toHaveTextContent("Check-in must be today or later");
+    expect(searchAvailability).not.toHaveBeenCalled();
+  });
+
+  it("shows the backend check-out validation in a popup when dates are the same", () => {
+    renderPage();
+    const checkIn = getNextDateInputValue(getTodayDateInputValue());
+
+    fireEvent.change(screen.getByLabelText("Check-in"), { target: { value: checkIn } });
+    fireEvent.change(screen.getByLabelText("Check-out"), { target: { value: checkIn } });
+
+    expect(screen.getByRole("dialog")).toHaveTextContent("Check-out must be after check-in");
+    expect(searchAvailability).not.toHaveBeenCalled();
+  });
+
 });

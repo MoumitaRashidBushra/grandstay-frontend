@@ -124,6 +124,13 @@ export const listCategories = async (): Promise<RoomCategory[]> => {
   return response.data;
 };
 
+// Fetch one category from the public catalog for the room detail screen.
+export const getCategory = async (id: number): Promise<RoomCategory> => {
+  const response = await api.get<RoomCategory>(`/categories/${id}`);
+
+  return response.data;
+};
+
 export const createCategory = async (
   input: CreateCategoryInput,
 ): Promise<RoomCategory> => {

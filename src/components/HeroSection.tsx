@@ -7,7 +7,7 @@ import {
 import { useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import heroImage from "../assets/grandstay-sunset-resort.png";
-import { getNextDateInputValue, getTodayDateInputValue } from "../utils/date";
+import { getTodayDateInputValue, isValidDateInputValue } from "../utils/date";
 
 export default function HeroSection() {
   const navigate = useNavigate();
@@ -21,24 +21,59 @@ export default function HeroSection() {
 
   const today = getTodayDateInputValue();
 
+  const [dialog, setDialog] = useState<{
+    title: string;
+    message: string;
+  } | null>(null);
+
+  const showDialog = (title: string, message: string) => {
+    setDialog({ title, message });
+  };
+
+  const getStayNights = (start: string, end: string) => {
+    const startDate = new Date(`${start}T00:00:00Z`);
+    const endDate = new Date(`${end}T00:00:00Z`);
+
+    return Math.round((endDate.getTime() - startDate.getTime()) / 86400000);
+  };
+
   const handleSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    // Validate the stay before forwarding the selections to the customer page.
     if (!checkIn || !checkOut) {
-      setMessage("Please select your booking dates.");
+      setMessage("Please select both check-in and check-out dates.");
       return;
     }
 
-    if (checkOut <= checkIn) {
-      setMessage("Check-out must be after check-in.");
+    if (!isValidDateInputValue(checkIn) || checkIn < today) {
+      setMessage("");
+
+      showDialog("Invalid Check-in Date", "Check-in must be today or later");
       return;
     }
 
-    // Clear any previous validation message before navigation.
+    if (!isValidDateInputValue(checkOut) || checkOut <= checkIn) {
+      setMessage("");
+
+      showDialog("Invalid Check-out Date", "Check-out must be after check-in");
+      return;
+    }
+
+    if (getStayNights(checkIn, checkOut) > 30) {
+      setMessage("");
+
+      showDialog("Stay Duration Limit", "A stay can be at most 30 nights.");
+      return;
+    }
+
     setMessage("");
 
-    const search = new URLSearchParams({ checkIn, checkOut, guests });
+    const search = new URLSearchParams({
+      checkIn,
+      checkOut,
+      guests,
+    });
+
     navigate(`/rooms?${search.toString()}`);
   };
 
@@ -102,13 +137,26 @@ export default function HeroSection() {
                 id="checkIn"
                 ref={checkInRef}
                 type="date"
-                min={today}
                 value={checkIn}
                 onChange={(e) => {
                   const nextCheckIn = e.target.value;
 
                   setCheckIn(nextCheckIn);
                   setMessage("");
+
+                  if (!nextCheckIn) return;
+
+                  if (
+                    !isValidDateInputValue(nextCheckIn) ||
+                    nextCheckIn < today
+                  ) {
+                    setCheckIn("");
+                    showDialog(
+                      "Invalid Check-in Date",
+                      "Check-in must be today or later",
+                    );
+                    return;
+                  }
 
                   if (checkOut && checkOut <= nextCheckIn) {
                     setCheckOut("");
@@ -142,11 +190,34 @@ export default function HeroSection() {
                 id="checkOut"
                 ref={checkOutRef}
                 type="date"
-                min={checkIn ? getNextDateInputValue(checkIn) : today}
                 value={checkOut}
                 onChange={(e) => {
-                  setCheckOut(e.target.value);
+                  const nextCheckOut = e.target.value;
+
+                  setCheckOut(nextCheckOut);
                   setMessage("");
+
+                  if (!nextCheckOut || !checkIn) return;
+
+                  if (
+                    !isValidDateInputValue(nextCheckOut) ||
+                    nextCheckOut <= checkIn
+                  ) {
+                    setCheckOut("");
+                    showDialog(
+                      "Invalid Check-out Date",
+                      "Check-out must be after check-in",
+                    );
+                    return;
+                  }
+
+                  if (getStayNights(checkIn, nextCheckOut) > 30) {
+                    setCheckOut("");
+                    showDialog(
+                      "Stay Duration Limit",
+                      "A stay can be at most 30 nights.",
+                    );
+                  }
                 }}
                 required
                 className="mt-0.5 w-full min-w-0 bg-transparent text-xs text-white outline-none scheme-dark"
@@ -204,6 +275,39 @@ export default function HeroSection() {
             <ChevronRight aria-hidden="true" size={20} />
           </button>
         </form>
+
+        {dialog && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4 backdrop-blur-sm"
+            role="presentation"
+            onClick={() => setDialog(null)}
+          >
+            <div
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="dialog-title"
+              aria-describedby="dialog-message"
+              className="w-full max-w-md rounded-2xl bg-white p-6 text-center text-gray-900 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h2 id="dialog-title" className="text-xl font-semibold">
+                {dialog.title}
+              </h2>
+
+              <p id="dialog-message" className="mt-3 text-sm text-gray-600">
+                {dialog.message}
+              </p>
+
+              <button
+                type="button"
+                onClick={() => setDialog(null)}
+                className="mt-6 rounded-full bg-emerald-950 px-6 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800"
+              >
+                Okay
+              </button>
+            </div>
+          </div>
+        )}
 
         {message && (
           <p
