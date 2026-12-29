@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import heroImage from "../assets/grandstay-sunset-resort.png";
 import api from "../services/api";
 
-const mobilePattern = /^01[3-9]\d{8}$/;
+const mobilePattern = /^1[3-9]\d{8}$/;
 
 type RegistrationField = "email" | "mobile";
 
@@ -116,7 +116,7 @@ function RegisterPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const mobileFormatError =
     mobile && !mobilePattern.test(mobile)
-      ? "Enter an 11-digit Bangladesh mobile number, such as 01711000001."
+      ? "Enter a valid 10-digit Bangladesh mobile number."
       : undefined;
   const mobileError = fieldErrors.mobile ?? mobileFormatError;
   const passwordError =
@@ -164,7 +164,7 @@ function RegisterPage() {
       await api.post("/auth/register", {
         fullName,
         email: email.trim(),
-        mobile,
+        mobile: `0${mobile}`,
         password,
       });
       toast.success("Account created. Please log in to continue.");
@@ -222,7 +222,10 @@ function RegisterPage() {
             label="Full name"
             value={fullName}
             onChange={setFullName}
+            placeholder="e.g. Rahim Uddin"
             autoComplete="name"
+            minLength={3}
+            maxLength={120}
           />
           <TextField
             id="register-email"
@@ -233,32 +236,77 @@ function RegisterPage() {
               setEmail(value);
               clearFieldError("email");
             }}
+            placeholder="you@example.com"
             autoComplete="email"
             error={fieldErrors.email}
           />
-          <TextField
-            id="register-mobile"
-            label="Mobile"
-            value={mobile}
-            onChange={(value) => {
-              setMobile(value);
-              clearFieldError("mobile");
-            }}
-            placeholder="01711000001"
-            autoComplete="tel"
-            inputMode="tel"
-            pattern="01[3-9][0-9]{8}"
-            maxLength={11}
-            error={mobileError}
-          />
+          <div>
+            <label
+              className="mb-2 block text-sm font-medium text-slate-700"
+              htmlFor="register-mobile"
+            >
+              Mobile{" "}
+              <span className="text-rose-600" aria-hidden="true">
+                *
+              </span>
+            </label>
+
+            <div className="flex gap-2">
+              <div className="flex items-center rounded-lg border border-slate-300 bg-slate-100 px-4 text-base font-medium text-slate-700">
+                +880
+              </div>
+
+              <input
+                id="register-mobile"
+                type="tel"
+                value={mobile}
+                onChange={(event) => {
+                  setMobile(event.target.value.replace(/\D/g, "").slice(0, 10));
+                  clearFieldError("mobile");
+                }}
+                placeholder="1711000001"
+                autoComplete="off"
+                inputMode="numeric"
+                pattern="1[3-9][0-9]{8}"
+                maxLength={10}
+                minLength={10}
+                aria-invalid={Boolean(mobileError)}
+                aria-describedby={
+                  mobileError ? "register-mobile-error" : undefined
+                }
+                className={`login-field min-w-0 flex-1 rounded-lg border px-4 py-3 text-base text-slate-900 outline-none transition placeholder:text-slate-400 ${
+                  mobileError
+                    ? "border-rose-300 bg-rose-50/40 focus:border-rose-600 focus:ring-2 focus:ring-rose-600/15"
+                    : "border-slate-300 bg-slate-50 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/15"
+                }`}
+                required
+              />
+            </div>
+
+            {mobileError ? (
+              <p
+                id="register-mobile-error"
+                className="mt-1 text-xs font-medium text-rose-700"
+                role="alert"
+              >
+                {mobileError}
+              </p>
+            ) : null}
+
+            <p className="mt-1 text-xs text-slate-500">
+              Enter your 10-digit number after +880.
+            </p>
+          </div>
           <TextField
             id="register-password"
             label="Password"
             type="password"
             value={password}
             onChange={setPassword}
+            placeholder="e.g. yourpassword1234"
             autoComplete="new-password"
             pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,64}"
+            minLength={8}
             maxLength={64}
             error={passwordError}
           />
@@ -353,6 +401,7 @@ function TextField({
   autoComplete,
   inputMode,
   pattern,
+  minLength,
   maxLength,
   error,
 }: {
@@ -363,8 +412,9 @@ function TextField({
   type?: string;
   placeholder?: string;
   autoComplete?: string;
-  inputMode?: "tel";
+  inputMode?: "tel" | "numeric";
   pattern?: string;
+  minLength?: number;
   maxLength?: number;
   error?: string;
 }) {
@@ -401,7 +451,7 @@ function TextField({
               : "border-slate-300 bg-slate-50 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/15"
           } ${isPassword ? "pr-14" : "pr-4"}`}
           required
-          minLength={isPassword ? 8 : undefined}
+          minLength={minLength ?? (isPassword ? 8 : undefined)}
         />
         {error ? (
           <p

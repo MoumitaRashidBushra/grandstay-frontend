@@ -26,6 +26,7 @@ const BookingHistoryPage = lazy(
   () => import("../pages/customer/BookingHistoryPage"),
 );
 const BrowseRoomsPage = lazy(() => import("../pages/customer/BrowseRoomsPage"));
+const RoomDetailsPage = lazy(() => import("../pages/customer/RoomDetailsPage"));
 const CustomerDashboardPage = lazy(
   () => import("../pages/customer/CustomerDashboardPage"),
 );
@@ -68,6 +69,18 @@ function AppRouter() {
           <Route path="/no-access" element={<NoAccessPage />} />
 
           <Route
+            path="/rooms/:categoryId"
+            element={
+              <>
+                <Navbar />
+                <div className="min-h-screen bg-slate-50 px-5 pt-28 text-slate-800 sm:px-8">
+                  <RoomDetailsPage />
+                </div>
+              </>
+            }
+          />
+
+          <Route
             path="/rooms"
             element={
               <>
@@ -98,6 +111,7 @@ function AppRouter() {
             <Route path="/customer" element={<CustomerLayout />}>
               <Route index element={<CustomerDashboardPage />} />
               <Route path="rooms" element={<BrowseRoomsPage />} />
+              <Route path="rooms/:categoryId" element={<RoomDetailsPage />} />
               <Route path="reservations" element={<MyReservationsPage />} />
               <Route path="history" element={<BookingHistoryPage />} />
               <Route path="profile" element={<ProfilePage />} />
