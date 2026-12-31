@@ -6,6 +6,7 @@ import App from "./App";
 import HeroSection from "./components/HeroSection";
 import { AuthProvider } from "./context/AuthContext";
 import BrowseRoomsPage from "./pages/customer/BrowseRoomsPage";
+import { ErrorModalProvider } from "./context/ErrorModalContext";
 
 jest.mock("./services/availabilityService", () => ({
   searchAvailability: jest.fn().mockResolvedValue({
@@ -24,7 +25,9 @@ function renderWithQuery(ui: ReactNode) {
   });
 
   return render(
-    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
+    <ErrorModalProvider>
+      <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
+    </ErrorModalProvider>,
   );
 }
 
@@ -50,11 +53,13 @@ describe("App", () => {
     });
 
     render(
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <App />
-        </AuthProvider>
-      </QueryClientProvider>,
+      <ErrorModalProvider>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </QueryClientProvider>
+      </ErrorModalProvider>,
     );
 
     expect(
@@ -74,22 +79,25 @@ describe("App", () => {
     const checkIn = screen.getByLabelText("Check-in");
     const checkOut = screen.getByLabelText("Check-out");
 
-    // Select a valid check-in date.
     fireEvent.change(checkIn, {
       target: { value: "2099-03-08" },
     });
 
-    // Checkout cannot be the same day as check-in.
     fireEvent.change(checkOut, {
       target: { value: "2099-03-08" },
     });
 
-    expect(checkOut).toHaveValue("");
-    expect(
-      screen.getByRole("heading", { name: "Invalid Check-out Date" }),
-    ).toBeInTheDocument();
+    // Changing dates should not immediately display a validation modal.
+    expect(checkOut).toHaveValue("2099-03-08");
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 
-    // Close the validation dialog.
+    // Validation should happen when the user submits.
+    fireEvent.click(screen.getByRole("button", { name: /search rooms/i }));
+
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(
+      "Check-out must be after check-in",
+    );
+
     fireEvent.click(screen.getByRole("button", { name: "Okay" }));
 
     // A valid checkout date should be accepted.
@@ -99,7 +107,7 @@ describe("App", () => {
 
     expect(checkOut).toHaveValue("2099-03-10");
 
-    // Changing check-in to the checkout date clears checkout.
+    // Changing check-in to the checkout date clears the checkout field.
     fireEvent.change(checkIn, {
       target: { value: "2099-03-10" },
     });
@@ -109,10 +117,12 @@ describe("App", () => {
 
   it("sends home-page searches to the public rooms route with all search criteria", () => {
     render(
-      <MemoryRouter>
-        <HeroSection />
-        <CurrentUrl />
-      </MemoryRouter>,
+      <ErrorModalProvider>
+        <MemoryRouter>
+          <HeroSection />
+          <CurrentUrl />
+        </MemoryRouter>
+      </ErrorModalProvider>,
     );
 
     fireEvent.change(screen.getByLabelText("Check-in"), {
@@ -149,11 +159,18 @@ describe("App", () => {
       target: { value: "2099-03-08" },
     });
 
-    expect(screen.getByText("Invalid Check-out Date")).toBeInTheDocument();
+    // No modal should appear while entering dates.
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
-    expect(
-      screen.getByText("Check-out must be after check-in"),
-    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /search rooms/i }));
+
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "Invalid Check-out Date",
+    );
+
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "Check-out must be after check-in",
+    );
   });
 
   it("restores and updates public room-search criteria in the URL", () => {

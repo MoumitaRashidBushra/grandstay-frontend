@@ -25,6 +25,7 @@ const StaffManagementPage = lazy(
 const BookingHistoryPage = lazy(
   () => import("../pages/customer/BookingHistoryPage"),
 );
+const BookingPage = lazy(() => import("../pages/customer/BookingPage"));
 const BrowseRoomsPage = lazy(() => import("../pages/customer/BrowseRoomsPage"));
 const RoomDetailsPage = lazy(() => import("../pages/customer/RoomDetailsPage"));
 const CustomerDashboardPage = lazy(
@@ -112,6 +113,7 @@ function AppRouter() {
               <Route index element={<CustomerDashboardPage />} />
               <Route path="rooms" element={<BrowseRoomsPage />} />
               <Route path="rooms/:categoryId" element={<RoomDetailsPage />} />
+              <Route path="booking/new" element={<BookingPage />} />
               <Route path="reservations" element={<MyReservationsPage />} />
               <Route path="history" element={<BookingHistoryPage />} />
               <Route path="profile" element={<ProfilePage />} />
