@@ -7,6 +7,7 @@ import {
   getTodayDateInputValue,
 } from "../../utils/date";
 import BrowseRoomsPage from "./BrowseRoomsPage";
+import { ErrorModalProvider } from "../../context/ErrorModalContext";
 
 jest.mock("../../services/availabilityService", () => ({
   searchAvailability: jest.fn(),
@@ -19,11 +20,13 @@ function renderPage(entry = "/rooms") {
   });
 
   return render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[entry]}>
-        <BrowseRoomsPage />
-      </MemoryRouter>
-    </QueryClientProvider>,
+    <ErrorModalProvider>
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[entry]}>
+          <BrowseRoomsPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    </ErrorModalProvider>,
   );
 }
 
@@ -192,6 +195,26 @@ describe("BrowseRoomsPage", () => {
     );
   });
 
+  it("shows availability API failures in the shared error modal", async () => {
+    const checkIn = getNextDateInputValue(getTodayDateInputValue());
+    const checkOut = getNextDateInputValue(checkIn);
+    jest.mocked(searchAvailability).mockRejectedValue(new Error("API error"));
+
+    renderPage();
+    fireEvent.change(screen.getByLabelText("Check-in"), {
+      target: { value: checkIn },
+    });
+    fireEvent.change(screen.getByLabelText("Check-out"), {
+      target: { value: checkOut },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /search rooms/i }));
+
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+      "Could not search availability.",
+    );
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
   it("restores the submitted search when returning from room details", async () => {
     const checkIn = getNextDateInputValue(getTodayDateInputValue());
     const checkOut = getNextDateInputValue(checkIn);
@@ -226,13 +249,21 @@ describe("BrowseRoomsPage", () => {
     await waitFor(() => expect(searchAvailability).toHaveBeenCalledTimes(1));
   });
 
-  it("shows the backend check-in validation in a popup for a past date", () => {
+  it("shows the check-in validation popup when searching with a past date", () => {
     renderPage();
+
     const pastDate = "2020-01-01";
+    const checkOut = "2020-01-02";
 
     fireEvent.change(screen.getByLabelText("Check-in"), {
       target: { value: pastDate },
     });
+
+    fireEvent.change(screen.getByLabelText("Check-out"), {
+      target: { value: checkOut },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /search rooms/i }));
 
     expect(screen.getByRole("dialog")).toHaveTextContent(
       "Check-in must be today or later",
@@ -240,16 +271,20 @@ describe("BrowseRoomsPage", () => {
     expect(searchAvailability).not.toHaveBeenCalled();
   });
 
-  it("shows the backend check-out validation in a popup when dates are the same", () => {
+  it("shows the check-out validation popup when dates are the same", () => {
     renderPage();
+
     const checkIn = getNextDateInputValue(getTodayDateInputValue());
 
     fireEvent.change(screen.getByLabelText("Check-in"), {
       target: { value: checkIn },
     });
+
     fireEvent.change(screen.getByLabelText("Check-out"), {
       target: { value: checkIn },
     });
+
+    fireEvent.click(screen.getByRole("button", { name: /search rooms/i }));
 
     expect(screen.getByRole("dialog")).toHaveTextContent(
       "Check-out must be after check-in",

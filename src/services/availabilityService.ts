@@ -49,7 +49,12 @@ export const availabilityErrorMessage = (
     return fallback;
   }
 
-  const message = error.response?.data?.message;
+  // Network failure: the server did not return an HTTP response.
+  if (!error.response) {
+    return "Unable to connect to GrandStay. Please check your internet connection and try again.";
+  }
+
+  const message = error.response.data?.message;
 
   if (Array.isArray(message)) {
     return message.join(" ");

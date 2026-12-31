@@ -3,13 +3,12 @@ import type { LucideIcon } from "lucide-react";
 import {
   ArrowRight,
   BedDouble,
-  CalendarDays,
   CheckCircle2,
   Search,
   Sparkles,
   Users,
 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   availabilityErrorMessage,
@@ -22,8 +21,11 @@ import {
   isValidDateInputValue,
 } from "../../utils/date";
 import { LoaderCircle } from "lucide-react";
+import { useErrorModal } from "../../context/ErrorModalContext";
+import DatePicker from "../../components/ui/DatePicker";
 
 function BrowseRoomsPage() {
+  const { showError } = useErrorModal();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -101,12 +103,36 @@ function BrowseRoomsPage() {
         guests: Number(urlGuests),
       }),
     enabled: searchReady,
+    retry: false,
   });
 
   const noRoomsAvailable =
     searchReady &&
     availabilityQuery.isSuccess &&
     availabilityQuery.data.categories.length === 0;
+
+  // API failures use the shared modal; search-form validation stays inline.
+  useEffect(() => {
+    if (!searchReady || !availabilityQuery.isError) return;
+
+    showError({
+      title: "Unable to search rooms",
+      message: availabilityErrorMessage(
+        availabilityQuery.error,
+        "Could not search availability.",
+      ),
+      confirmText: "Try again",
+      onConfirm: async () => {
+        await availabilityQuery.refetch();
+      },
+    });
+  }, [
+    availabilityQuery.error,
+    availabilityQuery.isError,
+    availabilityQuery.refetch,
+    searchReady,
+    showError,
+  ]);
 
   const activeDialog =
     dialog ??
@@ -238,40 +264,28 @@ function BrowseRoomsPage() {
                 Check-in
               </label>
 
-              <div className="relative">
-                <CalendarDays
-                  aria-hidden="true"
-                  size={18}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                />
+              <DatePicker
+                id="checkIn"
+                label="Check-in"
+                value={checkIn}
+                onChange={(nextCheckIn) => {
+                  setCheckIn(nextCheckIn);
 
-                <input
-                  id="checkIn"
-                  type="date"
-                  value={checkIn}
-                  required
-                  onChange={(event) => {
-                    const nextCheckIn = event.target.value;
+                  if (
+                    isValidDateInputValue(nextCheckIn) &&
+                    checkOut &&
+                    checkOut <= nextCheckIn
+                  ) {
+                    setCheckOut("");
+                  }
 
-                    setCheckIn(nextCheckIn);
-
-                    if (checkOut && checkOut <= nextCheckIn) {
-                      setCheckOut("");
-                    }
-
-                    setSearchError("");
-                    clearResults();
-
-                    if (nextCheckIn && nextCheckIn < today) {
-                      setDialog({
-                        title: "Invalid Check-in Date",
-                        message: "Check-in must be today or later",
-                      });
-                    }
-                  }}
-                  className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-3 text-sm outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
-                />
-              </div>
+                  setSearchError("");
+                  clearResults();
+                }}
+                minDate={today}
+                required
+                className="rounded-xl border border-slate-200 bg-white py-3 pl-4 pr-10 text-sm outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
+              />
             </div>
 
             {/* Check-out */}
@@ -283,34 +297,18 @@ function BrowseRoomsPage() {
                 Check-out
               </label>
 
-              <div className="relative">
-                <CalendarDays
-                  aria-hidden="true"
-                  size={18}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                />
-
-                <input
-                  id="checkOut"
-                  type="date"
-                  value={checkOut}
-                  required
-                  onChange={(event) => {
-                    const nextCheckOut = event.target.value;
-                    setCheckOut(nextCheckOut);
-                    setSearchError("");
-                    clearResults();
-
-                    if (nextCheckOut && checkIn && nextCheckOut <= checkIn) {
-                      setDialog({
-                        title: "Invalid Check-out Date",
-                        message: "Check-out must be after check-in",
-                      });
-                    }
-                  }}
-                  className="w-full rounded-xl border border-slate-200 py-3 pl-10 pr-3 text-sm outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
-                />
-              </div>
+              <DatePicker
+                id="checkOut"
+                label="Check-out"
+                value={checkOut}
+                onChange={(nextCheckOut) => {
+                  setCheckOut(nextCheckOut);
+                  setSearchError("");
+                  clearResults();
+                }}
+                required
+                className="rounded-xl border border-slate-200 bg-white py-3 pl-4 pr-10 text-sm outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
+              />
             </div>
 
             {/* Guests */}
@@ -390,18 +388,6 @@ function BrowseRoomsPage() {
             className="mt-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
           >
             Checking which rooms are free for your whole stay...
-          </p>
-        ) : null}
-
-        {searchReady && availabilityQuery.isError ? (
-          <p
-            role="alert"
-            className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700"
-          >
-            {availabilityErrorMessage(
-              availabilityQuery.error,
-              "Could not search availability.",
-            )}
           </p>
         ) : null}
 

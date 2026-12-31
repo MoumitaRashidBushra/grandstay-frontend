@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, BedDouble, CheckCircle2, Users } from "lucide-react";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import {
   Link,
   useLocation,
@@ -9,6 +9,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { formatTaka, getCategory } from "../../services/roomCatalogService";
+import { useErrorModal } from "../../context/ErrorModalContext";
 import {
   getTodayDateInputValue,
   isValidDateInputValue,
@@ -22,6 +23,7 @@ function countNights(checkIn: string, checkOut: string): number {
 }
 
 function RoomDetailsPage() {
+  const { showError } = useErrorModal();
   const { categoryId } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -52,6 +54,21 @@ function RoomDetailsPage() {
     [checkIn, checkOut, validStay],
   );
   const category = categoryQuery.data;
+
+  // Detail-loading API failures use the shared modal with a retry action.
+  useEffect(() => {
+    if (!categoryQuery.isError) return;
+
+    showError({
+      title: "Unable to load room details",
+      message: "We couldn't retrieve this room category. Please try again.",
+      confirmText: "Try again",
+      onConfirm: async () => {
+        await categoryQuery.refetch();
+      },
+    });
+  }, [categoryQuery.isError, categoryQuery.refetch, showError]);
+
   const nightlyPrice = Number(category?.nightlyPrice ?? 0);
   const total = nightlyPrice * nights;
 
@@ -76,8 +93,8 @@ function RoomDetailsPage() {
   if (categoryQuery.isError || !category) {
     return (
       <PageMessage
-        title="Unable to load room details"
-        message="We couldn't retrieve this room category. Please try again."
+        title="Room details unavailable"
+        message="Close the error message and try again."
       />
     );
   }

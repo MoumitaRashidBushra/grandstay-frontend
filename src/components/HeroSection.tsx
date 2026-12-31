@@ -1,18 +1,12 @@
-import {
-  CalendarDays,
-  ChevronDown,
-  ChevronRight,
-  UserRound,
-} from "lucide-react";
-import { useRef, useState, type FormEvent } from "react";
+import { ChevronRight, UserRound } from "lucide-react";
+import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import heroImage from "../assets/grandstay-sunset-resort.png";
 import { getTodayDateInputValue, isValidDateInputValue } from "../utils/date";
+import DatePicker from "./ui/DatePicker";
 
 export default function HeroSection() {
   const navigate = useNavigate();
-  const checkInRef = useRef<HTMLInputElement>(null);
-  const checkOutRef = useRef<HTMLInputElement>(null);
 
   const [checkIn, setCheckIn] = useState("");
   const [checkOut, setCheckOut] = useState("");
@@ -116,15 +110,6 @@ export default function HeroSection() {
           className="mt-16 grid w-full max-w-2xl grid-cols-1 items-center gap-3 rounded-3xl border border-white/40 bg-black/55 p-3 shadow-2xl backdrop-blur-xl sm:grid-cols-2 sm:p-3 lg:grid-cols-[1fr_1fr_0.8fr_auto] lg:gap-2 lg:rounded-full lg:p-2"
         >
           <div className="flex items-center gap-2 border-b border-white/30 px-2 py-3 text-left lg:border-b-0 lg:border-r lg:py-1.5">
-            <button
-              aria-label="Choose check-in date"
-              className="shrink-0 text-amber-300 transition hover:text-amber-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200"
-              onClick={() => checkInRef.current?.showPicker()}
-              type="button"
-            >
-              <CalendarDays aria-hidden="true" size={22} />
-            </button>
-
             <div className="min-w-0 flex-1">
               <label
                 htmlFor="checkIn"
@@ -133,51 +118,30 @@ export default function HeroSection() {
                 Check-in
               </label>
 
-              <input
+              <DatePicker
                 id="checkIn"
-                ref={checkInRef}
-                type="date"
+                label="Check-in"
                 value={checkIn}
-                onChange={(e) => {
-                  const nextCheckIn = e.target.value;
-
+                onChange={(nextCheckIn) => {
                   setCheckIn(nextCheckIn);
                   setMessage("");
 
-                  if (!nextCheckIn) return;
-
                   if (
-                    !isValidDateInputValue(nextCheckIn) ||
-                    nextCheckIn < today
+                    isValidDateInputValue(nextCheckIn) &&
+                    checkOut &&
+                    checkOut <= nextCheckIn
                   ) {
-                    setCheckIn("");
-                    showDialog(
-                      "Invalid Check-in Date",
-                      "Check-in must be today or later",
-                    );
-                    return;
-                  }
-
-                  if (checkOut && checkOut <= nextCheckIn) {
                     setCheckOut("");
                   }
                 }}
+                minDate={today}
                 required
-                className="mt-0.5 w-full min-w-0 bg-transparent text-xs text-white outline-none scheme-dark"
+                className="mt-0.5 w-full min-w-0 bg-transparent text-xs text-white outline-none"
               />
             </div>
           </div>
 
           <div className="flex items-center gap-2 border-b border-white/30 px-2 py-3 text-left lg:border-b-0 lg:border-r lg:py-1.5">
-            <button
-              aria-label="Choose check-out date"
-              className="shrink-0 text-amber-300 transition hover:text-amber-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200"
-              onClick={() => checkOutRef.current?.showPicker()}
-              type="button"
-            >
-              <CalendarDays aria-hidden="true" size={22} />
-            </button>
-
             <div className="min-w-0 flex-1">
               <label
                 htmlFor="checkOut"
@@ -186,41 +150,16 @@ export default function HeroSection() {
                 Check-out
               </label>
 
-              <input
+              <DatePicker
                 id="checkOut"
-                ref={checkOutRef}
-                type="date"
+                label="Check-out"
                 value={checkOut}
-                onChange={(e) => {
-                  const nextCheckOut = e.target.value;
-
+                onChange={(nextCheckOut) => {
                   setCheckOut(nextCheckOut);
                   setMessage("");
-
-                  if (!nextCheckOut || !checkIn) return;
-
-                  if (
-                    !isValidDateInputValue(nextCheckOut) ||
-                    nextCheckOut <= checkIn
-                  ) {
-                    setCheckOut("");
-                    showDialog(
-                      "Invalid Check-out Date",
-                      "Check-out must be after check-in",
-                    );
-                    return;
-                  }
-
-                  if (getStayNights(checkIn, nextCheckOut) > 30) {
-                    setCheckOut("");
-                    showDialog(
-                      "Stay Duration Limit",
-                      "A stay can be at most 30 nights.",
-                    );
-                  }
                 }}
                 required
-                className="mt-0.5 w-full min-w-0 bg-transparent text-xs text-white outline-none scheme-dark"
+                className="mt-0.5 w-full min-w-0 bg-transparent text-xs text-white outline-none"
               />
             </div>
           </div>
@@ -264,7 +203,6 @@ export default function HeroSection() {
               </select>
             </div>
 
-            <ChevronDown aria-hidden="true" size={16} />
           </div>
 
           <button
