@@ -203,7 +203,9 @@ describe("BookingPage", () => {
     expect(await screen.findByRole("alertdialog")).toHaveTextContent(
       "We couldn't retrieve the selected room category.",
     );
-    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Try again" }),
+    ).toBeInTheDocument();
   });
 
   it("rejects an invalid category ID", () => {

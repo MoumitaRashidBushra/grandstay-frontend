@@ -1,4 +1,3 @@
-
 import { availabilityErrorMessage } from "./availabilityService";
 
 jest.mock("./api", () => ({

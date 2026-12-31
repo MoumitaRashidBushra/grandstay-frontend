@@ -612,7 +612,7 @@ function BookingPage() {
                 onChange={(value) => {
                   setCardNumber(value);
                   setPageError("");
-                      idempotencyKeyRef.current = null;
+                  idempotencyKeyRef.current = null;
                 }}
                 placeholder="4242 4242 4242 4242"
                 inputMode="numeric"
@@ -625,7 +625,7 @@ function BookingPage() {
               onChange={(value) => {
                 setExpiry(value);
                 setPageError("");
-                  idempotencyKeyRef.current = null;
+                idempotencyKeyRef.current = null;
               }}
               placeholder="12/29"
             />
@@ -636,7 +636,7 @@ function BookingPage() {
               onChange={(value) => {
                 setCvc(value);
                 setPageError("");
-                  idempotencyKeyRef.current = null;
+                idempotencyKeyRef.current = null;
               }}
               placeholder="123"
               inputMode="numeric"
@@ -668,7 +668,6 @@ function BookingPage() {
           {pageError}
         </div>
       )}
-
     </main>
   );
 }

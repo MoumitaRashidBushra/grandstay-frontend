@@ -50,10 +50,13 @@ function DatePicker({
   const pickerRef = useRef<HTMLDivElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const [isOpen, setIsOpen] = useState(false);
-  const [popupPosition, setPopupPosition] = useState<PopupPosition | null>(null);
+  const [popupPosition, setPopupPosition] = useState<PopupPosition | null>(
+    null,
+  );
 
   const [visibleMonth, setVisibleMonth] = useState(() => {
-    const initialDate = parseDate(value) ?? parseDate(minDate ?? "") ?? parseDate(today)!;
+    const initialDate =
+      parseDate(value) ?? parseDate(minDate ?? "") ?? parseDate(today)!;
 
     return new Date(
       Date.UTC(initialDate.getUTCFullYear(), initialDate.getUTCMonth(), 1),
@@ -98,14 +101,21 @@ function DatePicker({
       );
       const spaceBelow = window.innerHeight - anchor.bottom;
       const spaceAbove = anchor.top;
-      const openAbove = spaceBelow < height + viewportPadding && spaceAbove > spaceBelow;
+      const openAbove =
+        spaceBelow < height + viewportPadding && spaceAbove > spaceBelow;
 
-      const maxLeft = Math.max(viewportPadding, window.innerWidth - width - viewportPadding);
+      const maxLeft = Math.max(
+        viewportPadding,
+        window.innerWidth - width - viewportPadding,
+      );
       const left = Math.min(Math.max(anchor.left, viewportPadding), maxLeft);
       const desiredTop = openAbove
         ? anchor.top - height - viewportPadding
         : anchor.bottom + viewportPadding;
-      const maxTop = Math.max(viewportPadding, window.innerHeight - height - viewportPadding);
+      const maxTop = Math.max(
+        viewportPadding,
+        window.innerHeight - height - viewportPadding,
+      );
       const top = Math.min(Math.max(desiredTop, viewportPadding), maxTop);
 
       setPopupPosition({ top, left, width });
@@ -143,7 +153,9 @@ function DatePicker({
 
   const selectDate = (date: Date) => {
     onChange(formatDate(date));
-    setVisibleMonth(new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1)));
+    setVisibleMonth(
+      new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1)),
+    );
     setIsOpen(false);
   };
 
@@ -189,7 +201,13 @@ function DatePicker({
             const currentDate =
               parseDate(value) ?? parseDate(minDate ?? "") ?? parseDate(today)!;
             setVisibleMonth(
-              new Date(Date.UTC(currentDate.getUTCFullYear(), currentDate.getUTCMonth(), 1)),
+              new Date(
+                Date.UTC(
+                  currentDate.getUTCFullYear(),
+                  currentDate.getUTCMonth(),
+                  1,
+                ),
+              ),
             );
             setIsOpen((open) => !open);
           }}
@@ -245,7 +263,9 @@ function DatePicker({
 
             <div className="mb-2 grid grid-cols-7 gap-1 text-center text-xs font-medium text-slate-500">
               {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
-                <span key={day} className="py-1">{day}</span>
+                <span key={day} className="py-1">
+                  {day}
+                </span>
               ))}
             </div>
 

@@ -202,7 +202,6 @@ export default function HeroSection() {
                 </option>
               </select>
             </div>
-
           </div>
 
           <button

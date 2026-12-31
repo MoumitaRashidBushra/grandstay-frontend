@@ -212,7 +212,9 @@ describe("BrowseRoomsPage", () => {
     expect(await screen.findByRole("alertdialog")).toHaveTextContent(
       "Could not search availability.",
     );
-    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Try again" }),
+    ).toBeInTheDocument();
   });
 
   it("restores the submitted search when returning from room details", async () => {

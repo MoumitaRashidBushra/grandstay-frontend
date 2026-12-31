@@ -1,4 +1,3 @@
-
 import api from "./api";
 import {
   bookingErrorMessage,
@@ -111,15 +110,11 @@ describe("bookingService", () => {
 
       const result = await createBooking(bookingRequest, idempotencyKey);
 
-      expect(mockedPost).toHaveBeenCalledWith(
-        "/bookings",
-        bookingRequest,
-        {
-          headers: {
-            "Idempotency-Key": idempotencyKey,
-          },
+      expect(mockedPost).toHaveBeenCalledWith("/bookings", bookingRequest, {
+        headers: {
+          "Idempotency-Key": idempotencyKey,
         },
-      );
+      });
       expect(result).toEqual(confirmation);
     });
   });

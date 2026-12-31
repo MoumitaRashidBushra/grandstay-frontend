@@ -75,15 +75,11 @@ export const createBooking = async (
   details: CreateBookingRequest,
   idempotencyKey: string,
 ): Promise<BookingConfirmation> => {
-  const response = await api.post<BookingConfirmation>(
-    "/bookings",
-    details,
-    {
-      headers: {
-        "Idempotency-Key": idempotencyKey,
-      },
+  const response = await api.post<BookingConfirmation>("/bookings", details, {
+    headers: {
+      "Idempotency-Key": idempotencyKey,
     },
-  );
+  });
 
   return response.data;
 };

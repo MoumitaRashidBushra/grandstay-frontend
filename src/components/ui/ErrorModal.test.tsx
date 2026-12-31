@@ -1,5 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { ErrorModalProvider, useErrorModal } from "../../context/ErrorModalContext";
+import {
+  ErrorModalProvider,
+  useErrorModal,
+} from "../../context/ErrorModalContext";
 
 function Trigger() {
   const { showError } = useErrorModal();
