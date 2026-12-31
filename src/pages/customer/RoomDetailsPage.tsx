@@ -9,7 +9,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { formatTaka, getCategory } from "../../services/roomCatalogService";
-import { useErrorModal } from "../../context/ErrorModalContext";
+import { useErrorModal } from "../../context/ErrorModalContextStore";
 import {
   getTodayDateInputValue,
   isValidDateInputValue,
@@ -49,6 +49,8 @@ function RoomDetailsPage() {
     enabled: Number.isInteger(id) && id > 0,
   });
 
+  const refetchCategory = categoryQuery.refetch;
+
   const nights = useMemo(
     () => (validStay ? countNights(checkIn, checkOut) : 0),
     [checkIn, checkOut, validStay],
@@ -64,10 +66,10 @@ function RoomDetailsPage() {
       message: "We couldn't retrieve this room category. Please try again.",
       confirmText: "Try again",
       onConfirm: async () => {
-        await categoryQuery.refetch();
+        await refetchCategory();
       },
     });
-  }, [categoryQuery.isError, categoryQuery.refetch, showError]);
+  }, [categoryQuery.isError, refetchCategory, showError]);
 
   const nightlyPrice = Number(category?.nightlyPrice ?? 0);
   const total = nightlyPrice * nights;

@@ -1,12 +1,6 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { AlertCircle, X } from "lucide-react";
+import { ErrorModalContext } from "./ErrorModalContextStore";
 
 type ErrorModalOptions = {
   title?: string;
@@ -14,13 +8,6 @@ type ErrorModalOptions = {
   confirmText?: string;
   onConfirm?: () => void | Promise<void>;
 };
-
-type ErrorModalContextValue = {
-  showError: (options: ErrorModalOptions) => void;
-  closeError: () => void;
-};
-
-const ErrorModalContext = createContext<ErrorModalContextValue | null>(null);
 
 export function ErrorModalProvider({ children }: { children: ReactNode }) {
   const [modal, setModal] = useState<ErrorModalOptions | null>(null);
@@ -97,12 +84,4 @@ export function ErrorModalProvider({ children }: { children: ReactNode }) {
       )}
     </ErrorModalContext.Provider>
   );
-}
-
-export function useErrorModal() {
-  const context = useContext(ErrorModalContext);
-  if (!context) {
-    throw new Error("useErrorModal must be used within ErrorModalProvider");
-  }
-  return context;
 }

@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
 import { useAuth } from "../../hooks/useAuth";
-import { useErrorModal } from "../../context/ErrorModalContext";
+import { useErrorModal } from "../../context/ErrorModalContextStore";
 import {
   createBooking,
   getBookingQuote,

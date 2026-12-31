@@ -21,7 +21,7 @@ import {
   isValidDateInputValue,
 } from "../../utils/date";
 import { LoaderCircle } from "lucide-react";
-import { useErrorModal } from "../../context/ErrorModalContext";
+import { useErrorModal } from "../../context/ErrorModalContextStore";
 import DatePicker from "../../components/ui/DatePicker";
 
 function BrowseRoomsPage() {
@@ -106,6 +106,8 @@ function BrowseRoomsPage() {
     retry: false,
   });
 
+  const refetchAvailability = availabilityQuery.refetch;
+
   const noRoomsAvailable =
     searchReady &&
     availabilityQuery.isSuccess &&
@@ -123,13 +125,13 @@ function BrowseRoomsPage() {
       ),
       confirmText: "Try again",
       onConfirm: async () => {
-        await availabilityQuery.refetch();
+        await refetchAvailability();
       },
     });
   }, [
     availabilityQuery.error,
     availabilityQuery.isError,
-    availabilityQuery.refetch,
+    refetchAvailability,
     searchReady,
     showError,
   ]);

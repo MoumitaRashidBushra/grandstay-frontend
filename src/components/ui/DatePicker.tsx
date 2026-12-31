@@ -83,10 +83,7 @@ function DatePicker({
   // Render the calendar in a body-level portal so parent sections with
   // overflow-hidden (such as the homepage hero) cannot clip it.
   useLayoutEffect(() => {
-    if (!isOpen) {
-      setPopupPosition(null);
-      return;
-    }
+    if (!isOpen) return;
 
     const updatePosition = () => {
       const anchor = pickerRef.current?.getBoundingClientRect();
