@@ -60,6 +60,31 @@ export interface BookingConfirmation {
   confirmationUrl: string;
 }
 
+export interface CustomerBookingSummary {
+  reference: string;
+  status: "CONFIRMED" | "CHECKED_IN" | "CHECKED_OUT" | "CANCELLED" | "NO_SHOW";
+  room: {
+    number: string;
+    category: string;
+    floor: number;
+  };
+  customer: {
+    name: string;
+    mobile: string | null;
+  };
+  leadGuest: {
+    name: string;
+    mobile: string;
+  };
+  checkIn: string;
+  checkOut: string;
+  nights: number;
+  guests: number;
+  nightlyPrice: string;
+  totalAmount: string;
+  confirmedAt: string;
+}
+
 export const getBookingQuote = async (
   details: BookingDetails,
 ): Promise<BookingQuoteResponse> => {
@@ -81,6 +106,11 @@ export const createBooking = async (
     },
   });
 
+  return response.data;
+};
+
+export const getMyBookings = async (): Promise<CustomerBookingSummary[]> => {
+  const response = await api.get<CustomerBookingSummary[]>("/bookings");
   return response.data;
 };
 
