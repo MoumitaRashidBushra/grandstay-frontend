@@ -36,6 +36,7 @@ export const searchAvailability = async (
       checkOut: search.checkOut,
       guests: search.guests,
     },
+    timeout: 15000,
   });
 
   return response.data;
