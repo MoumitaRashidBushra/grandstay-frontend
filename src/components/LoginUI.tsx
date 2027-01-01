@@ -22,7 +22,7 @@ interface LoginUIProps {
   errors: FieldErrors<LoginCredentials>;
   isPending: boolean;
   isLocked: boolean;
-  isCheckingLockStatus: boolean;
+
   remainingTime: string | null;
   onEmailBlur: FocusEventHandler<HTMLInputElement>;
   onEmailChange: ChangeEventHandler<HTMLInputElement>;
@@ -35,7 +35,7 @@ function LoginUI({
   errors,
   isPending,
   isLocked,
-  isCheckingLockStatus,
+
   remainingTime,
   onEmailBlur,
   onEmailChange,
@@ -102,14 +102,6 @@ function LoginUI({
                 {errors.email.message}
               </p>
             )}
-
-            <div className="mt-2 min-h-4">
-              {isCheckingLockStatus && (
-                <p className="text-xs leading-4 text-slate-500" role="status">
-                  Checking account status...
-                </p>
-              )}
-            </div>
           </div>
 
           <div>

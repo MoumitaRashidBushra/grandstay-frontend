@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, BedDouble, CheckCircle2, Users } from "lucide-react";
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import {
   Link,
   useLocation,
@@ -9,11 +9,12 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { formatTaka, getCategory } from "../../services/roomCatalogService";
-import { useErrorModal } from "../../context/ErrorModalContextStore";
+
 import {
   getTodayDateInputValue,
   isValidDateInputValue,
 } from "../../utils/date";
+import { useApiQueryError } from "../../hooks/useApiQueryError";
 
 // Use UTC calendar dates so the stay length is stable across browser timezones.
 function countNights(checkIn: string, checkOut: string): number {
@@ -23,7 +24,6 @@ function countNights(checkIn: string, checkOut: string): number {
 }
 
 function RoomDetailsPage() {
-  const { showError } = useErrorModal();
   const { categoryId } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -44,12 +44,32 @@ function RoomDetailsPage() {
     /^[1-9]\d*$/.test(guests);
 
   const categoryQuery = useQuery({
+    // React Query uses this key to identify and cache this category.
     queryKey: ["room-category", id],
-    queryFn: () => getCategory(id),
-    enabled: Number.isInteger(id) && id > 0,
-  });
 
-  const refetchCategory = categoryQuery.refetch;
+    // Fetch the category details from the backend.
+    queryFn: () => getCategory(id),
+
+    // Only fetch when the category ID is a valid positive integer.
+    enabled: Number.isInteger(id) && id > 0,
+
+    // Don't automatically retry failed requests.
+    // The user can retry through our error modal.
+    retry: false,
+
+    // Attempt the request even when the browser is offline.
+    // This allows the error handler to receive the failure.
+    networkMode: "always",
+  });
+  // Centralized handling for offline and API errors.
+  useApiQueryError({
+    isError: categoryQuery.isError,
+    error: categoryQuery.error,
+    title: "Unable to load room details",
+    fallbackMessage:
+      "We couldn't retrieve this room category. Please try again.",
+    onRetry: categoryQuery.refetch,
+  });
 
   const nights = useMemo(
     () => (validStay ? countNights(checkIn, checkOut) : 0),
@@ -58,18 +78,18 @@ function RoomDetailsPage() {
   const category = categoryQuery.data;
 
   // Detail-loading API failures use the shared modal with a retry action.
-  useEffect(() => {
-    if (!categoryQuery.isError) return;
+  // useEffect(() => {
+  //   if (!categoryQuery.isError) return;
 
-    showError({
-      title: "Unable to load room details",
-      message: "We couldn't retrieve this room category. Please try again.",
-      confirmText: "Try again",
-      onConfirm: async () => {
-        await refetchCategory();
-      },
-    });
-  }, [categoryQuery.isError, refetchCategory, showError]);
+  //   showError({
+  //     title: "Unable to load room details",
+  //     message: "We couldn't retrieve this room category. Please try again.",
+  //     confirmText: "Try again",
+  //     onConfirm: async () => {
+  //       await refetchCategory();
+  //     },
+  //   });
+  // }, [categoryQuery.isError, refetchCategory, showError]);
 
   const nightlyPrice = Number(category?.nightlyPrice ?? 0);
   const total = nightlyPrice * nights;

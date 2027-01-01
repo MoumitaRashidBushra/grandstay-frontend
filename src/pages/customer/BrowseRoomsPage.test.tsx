@@ -215,6 +215,15 @@ describe("BrowseRoomsPage", () => {
     expect(
       screen.getByRole("button", { name: "Try again" }),
     ).toBeInTheDocument();
+    expect(
+      screen.queryByText(
+        "Checking which rooms are free for your whole stay...",
+      ),
+    ).not.toBeInTheDocument();
+
+    expect(
+      screen.getByRole("heading", { name: "Browse Rooms" }),
+    ).toBeInTheDocument();
   });
 
   it("restores the submitted search when returning from room details", async () => {

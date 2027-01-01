@@ -92,7 +92,6 @@ function LoginPage() {
   const { loginUser } = useAuth();
 
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
-  const [isCheckingLockStatus, setIsCheckingLockStatus] = useState(false);
 
   const emailRef = useRef("");
   const lockStatusRequestId = useRef(0);
@@ -114,12 +113,10 @@ function LoginPage() {
 
     if (!z.string().email().safeParse(normalizedEmail).success) {
       setRemainingSeconds(null);
-      setIsCheckingLockStatus(false);
       return;
     }
 
     emailRef.current = normalizedEmail;
-    setIsCheckingLockStatus(true);
 
     try {
       const status = await getLockStatus(normalizedEmail);
@@ -138,10 +135,6 @@ function LoginPage() {
       );
     } catch {
       // Keep login available if the lock-status request cannot be completed.
-    } finally {
-      if (lockStatusRequestId.current === requestId) {
-        setIsCheckingLockStatus(false);
-      }
     }
   };
 
@@ -156,7 +149,6 @@ function LoginPage() {
     emailRef.current = event.currentTarget.value.trim();
 
     setRemainingSeconds(null);
-    setIsCheckingLockStatus(false);
   };
 
   // Update the countdown once per second.
@@ -262,7 +254,6 @@ function LoginPage() {
         getApiErrorCode(error) === "TEMPORARILY_LOCKED"
       ) {
         lockStatusRequestId.current += 1;
-        setIsCheckingLockStatus(false);
 
         const retryAfter = getRetryAfterSeconds(error);
 
@@ -284,7 +275,7 @@ function LoginPage() {
       errors={errors}
       isPending={loginMutation.isPending}
       isLocked={isLocked}
-      isCheckingLockStatus={isCheckingLockStatus}
+
       remainingTime={
         isLocked && remainingSeconds !== null
           ? formatCountdown(remainingSeconds)

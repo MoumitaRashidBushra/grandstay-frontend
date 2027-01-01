@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
 import { useAuth } from "../../hooks/useAuth";
 import { useErrorModal } from "../../context/ErrorModalContextStore";
+import { useApiQueryError } from "../../hooks/useApiQueryError";
 import {
   createBooking,
   getBookingQuote,
@@ -119,27 +120,26 @@ function BookingPage() {
     data: category,
     isLoading: isCategoryLoading,
     isError: isCategoryError,
+    error: categoryError,
     refetch: refetchCategory,
   } = useQuery({
     queryKey: ["room-category", categoryId],
     queryFn: () => getCategory(categoryId),
     enabled: !detailsError,
     retry: false,
+    networkMode: "always",
   });
 
-  useEffect(() => {
-    if (!isCategoryError) return;
-
-    showError({
-      title: "Unable to load booking details",
-      message:
-        "We couldn't retrieve the selected room category. Please try again.",
-      confirmText: "Try again",
-      onConfirm: async () => {
-        await refetchCategory();
-      },
-    });
-  }, [isCategoryError, refetchCategory, showError]);
+  // Reusable handling for category-loading API and network errors.
+  useApiQueryError({
+    enabled: !detailsError,
+    isError: isCategoryError,
+    error: categoryError,
+    title: "Unable to load booking details",
+    fallbackMessage:
+      "We couldn't retrieve the selected room category. Please try again.",
+    onRetry: refetchCategory,
+  });
 
   const [guestName, setGuestName] = useState(user?.fullName ?? "");
   const [mobile, setMobile] = useState(user?.mobile ?? "");

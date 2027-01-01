@@ -8,10 +8,9 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
-  availabilityErrorMessage,
   searchAvailability,
   type AvailableCategory,
 } from "../../services/availabilityService";
@@ -21,11 +20,12 @@ import {
   isValidDateInputValue,
 } from "../../utils/date";
 import { LoaderCircle } from "lucide-react";
-import { useErrorModal } from "../../context/ErrorModalContextStore";
+
 import DatePicker from "../../components/ui/DatePicker";
+import { useState, type FormEvent } from "react";
+import { useApiQueryError } from "../../hooks/useApiQueryError";
 
 function BrowseRoomsPage() {
-  const { showError } = useErrorModal();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -104,37 +104,23 @@ function BrowseRoomsPage() {
       }),
     enabled: searchReady,
     retry: false,
+    networkMode: "always",
   });
-
-  const refetchAvailability = availabilityQuery.refetch;
 
   const noRoomsAvailable =
     searchReady &&
     availabilityQuery.isSuccess &&
     availabilityQuery.data.categories.length === 0;
 
-  // API failures use the shared modal; search-form validation stays inline.
-  useEffect(() => {
-    if (!searchReady || !availabilityQuery.isError) return;
-
-    showError({
-      title: "Unable to search rooms",
-      message: availabilityErrorMessage(
-        availabilityQuery.error,
-        "Could not search availability.",
-      ),
-      confirmText: "Try again",
-      onConfirm: async () => {
-        await refetchAvailability();
-      },
-    });
-  }, [
-    availabilityQuery.error,
-    availabilityQuery.isError,
-    refetchAvailability,
-    searchReady,
-    showError,
-  ]);
+  // Reusable API error handling for availability searches.
+  useApiQueryError({
+    enabled: searchReady,
+    isError: availabilityQuery.isError,
+    error: availabilityQuery.error,
+    title: "Unable to search rooms",
+    fallbackMessage: "Could not search availability.",
+    onRetry: availabilityQuery.refetch,
+  });
 
   const activeDialog =
     dialog ??
@@ -384,7 +370,7 @@ function BrowseRoomsPage() {
           </p>
         )}
 
-        {searchReady && availabilityQuery.isPending ? (
+        {availabilityQuery.isFetching ? (
           <p
             role="status"
             className="mt-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
@@ -394,16 +380,17 @@ function BrowseRoomsPage() {
         ) : null}
 
         {searchReady &&
-        availabilityQuery.isSuccess &&
-        availabilityQuery.data.categories.length > 0 ? (
-          <p
-            role="status"
-            className="mt-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-          >
-            Showing rooms free for every night of this stay. Maintenance and
-            retired rooms are not offered.
-          </p>
-        ) : null}
+          availabilityQuery.isSuccess &&
+          !availabilityQuery.isFetching &&
+          availabilityQuery.data.categories.length > 0 && (
+            <p
+              role="status"
+              className="mt-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+            >
+              Showing rooms free for every night of this stay. Maintenance and
+              retired rooms are not offered.
+            </p>
+          )}
       </section>
 
       {/* Search results are displayed only after a valid form submission. */}
